@@ -37,27 +37,121 @@
             line-height: 1.7;
         }
 
-        /* Parallax gradient background - only visible on timeline page */
-        .bg-gradient {
+        /* Parallax aurora + fog — only visible on timeline page */
+        .timeline-sky {
             position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: 
-                radial-gradient(ellipse 80% 40% at 20% 30%, rgba(0, 180, 166, 0.18) 0%, transparent 50%),
-                radial-gradient(ellipse 60% 35% at 80% 15%, rgba(0, 217, 255, 0.15) 0%, transparent 50%),
-                radial-gradient(ellipse 70% 40% at 70% 70%, rgba(255, 107, 53, 0.12) 0%, transparent 50%),
-                radial-gradient(ellipse 50% 25% at 30% 85%, rgba(0, 217, 255, 0.1) 0%, transparent 50%),
-                radial-gradient(ellipse 60% 30% at 50% 50%, rgba(0, 180, 166, 0.08) 0%, transparent 60%),
-                var(--navy-bg);
-            z-index: -2;
-            will-change: background-position;
+            inset: 0;
+            z-index: 0;
             display: none;
+            pointer-events: none;
+            overflow: hidden;
+            background: var(--navy-bg);
         }
 
-        .timeline-page.active .bg-gradient {
+        .timeline-page.active .timeline-sky {
             display: block;
+        }
+
+        .aurora-band,
+        .aurora-streak,
+        .fog {
+            position: absolute;
+            border-radius: 50%;
+            will-change: transform;
+        }
+
+        .aurora-band,
+        .aurora-streak {
+            left: -30%;
+            width: 160%;
+            mix-blend-mode: screen;
+        }
+
+        .aurora-band {
+            height: 28%;
+            filter: blur(70px);
+            opacity: 0.42;
+        }
+
+        .aurora-teal {
+            top: -6%;
+            left: -40%;
+            width: 130%;
+            height: 34%;
+            background: linear-gradient(115deg,
+                transparent 10%,
+                rgba(0, 180, 166, 0.38) 40%,
+                rgba(0, 217, 255, 0.14) 62%,
+                transparent 86%);
+        }
+
+        .aurora-cyan {
+            top: 26%;
+            left: -8%;
+            width: 125%;
+            height: 22%;
+            background: linear-gradient(95deg,
+                transparent 8%,
+                rgba(0, 217, 255, 0.28) 44%,
+                rgba(0, 180, 166, 0.12) 70%,
+                transparent 92%);
+        }
+
+        .aurora-orange {
+            top: 64%;
+            left: -22%;
+            width: 140%;
+            height: 30%;
+            background: linear-gradient(75deg,
+                transparent 14%,
+                rgba(255, 107, 53, 0.2) 46%,
+                rgba(191, 87, 0, 0.1) 64%,
+                transparent 90%);
+            opacity: 0.36;
+        }
+
+        .aurora-streak {
+            height: 8%;
+            filter: blur(28px);
+            opacity: 0.32;
+        }
+
+        .aurora-streak-teal {
+            top: 18%;
+            background: linear-gradient(90deg, transparent, rgba(0, 180, 166, 0.45), transparent);
+        }
+
+        .aurora-streak-cyan {
+            top: 44%;
+            background: linear-gradient(90deg, transparent, rgba(0, 217, 255, 0.38), transparent);
+        }
+
+        .fog {
+            filter: blur(72px);
+        }
+
+        .fog-far {
+            width: 85%;
+            height: 55%;
+            top: 4%;
+            left: -12%;
+            background: radial-gradient(ellipse at 40% 50%, rgba(200, 230, 232, 0.22) 0%, rgba(170, 210, 215, 0.08) 42%, transparent 68%);
+        }
+
+        .fog-mid {
+            width: 70%;
+            height: 42%;
+            top: 38%;
+            left: 28%;
+            background: radial-gradient(ellipse at center, rgba(0, 185, 175, 0.18) 0%, rgba(0, 140, 145, 0.06) 48%, transparent 70%);
+        }
+
+        .fog-near {
+            width: 110%;
+            height: 40%;
+            bottom: -12%;
+            left: -8%;
+            background: radial-gradient(ellipse at 50% 70%, rgba(4, 8, 18, 0.7) 0%, rgba(12, 22, 36, 0.28) 40%, transparent 75%);
         }
 
         /* Timeline Navigation */
@@ -115,6 +209,7 @@
             text-align: center;
             padding: 200px 20px 20px;
             position: relative;
+            z-index: 1;
             flex-direction: column;
         }
 
@@ -184,6 +279,7 @@
         .timeline-section {
             padding: 100px 20px 200px;
             position: relative;
+            z-index: 1;
         }
 
         .timeline-container {
@@ -660,6 +756,8 @@
             color: var(--gray);
             font-size: 14px;
             border-top: 1px solid rgba(255, 255, 255, 0.1);
+            position: relative;
+            z-index: 1;
         }
 
         footer.hidden {
@@ -683,6 +781,18 @@
             .hero {
                 padding: 120px 20px 20px;
                 min-height: 50vh;
+            }
+
+            .aurora-band {
+                filter: blur(52px);
+            }
+
+            .aurora-streak {
+                filter: blur(22px);
+            }
+
+            .fog {
+                filter: blur(52px);
             }
 
             .timeline-nav {
@@ -810,7 +920,7 @@
             <p class="home-section-title">Currently:</p>
             <ul class="home-list">
                 <li>Sales at <a href="https://www.imohealth.com/" target="_blank">IMO Health</a></li>
-                <li>Living in Austin, TX</li>
+                <li>Living in New York City</li>
             </ul>
             
             <p class="home-section-title">Past:</p>
@@ -821,7 +931,7 @@
                 <li>Software Consultant at Allegro Development</li>
                 <li>Finance Major & Marketing Minor at The University of Texas at Austin</li>
                 <li>Executive Director & founding member of the Longhorn Entrepreneurship Agency</li>
-                <li>Lived in Charleston, SC; Denver, CO; Dallas, TX</li>
+                <li>Lived in Austin, TX; Charleston, SC; Denver, CO; Dallas, TX</li>
             </ul>
             
             <div class="home-social">
@@ -853,7 +963,16 @@
 
     <!-- Timeline Page (formerly Home with the animated timeline) -->
     <div id="timelinePage" class="timeline-page">
-        <div class="bg-gradient" id="bgGradient"></div>
+        <div class="timeline-sky" id="timelineSky" aria-hidden="true">
+            <div class="aurora-band aurora-teal" id="auroraTeal"></div>
+            <div class="aurora-band aurora-cyan" id="auroraCyan"></div>
+            <div class="aurora-band aurora-orange" id="auroraOrange"></div>
+            <div class="aurora-streak aurora-streak-teal" id="auroraStreakTeal"></div>
+            <div class="aurora-streak aurora-streak-cyan" id="auroraStreakCyan"></div>
+            <div class="fog fog-far" id="fogFar"></div>
+            <div class="fog fog-mid" id="fogMid"></div>
+            <div class="fog fog-near" id="fogNear"></div>
+        </div>
 
         <nav class="timeline-nav">
             <a href="/" onclick="showHome(); return false;">Home</a>
@@ -919,7 +1038,7 @@
 
         // Configuration
         const START_YEAR = 2009;
-        const END_YEAR = 2026.4;
+        const END_YEAR = 2026.5;
         const YEAR_HEIGHT = 800; // pixels per year - controls overall timeline length
         const SLOT_HEIGHT = 220; // Fixed height per node slot - controls bumping spacing
         const TIMELINE_PADDING = 100; // Padding at top and bottom of timeline
@@ -1119,6 +1238,7 @@
             document.getElementById('homePage').classList.remove('hidden');
             document.getElementById('timelinePage').classList.remove('active');
             document.body.style.background = '#ffffff';
+            stopTimelineSky();
             window.scrollTo(0, 0);
             if (pushState) {
                 history.pushState({page: 'home'}, '', '/');
@@ -1130,6 +1250,7 @@
             document.getElementById('timelinePage').classList.add('active');
             document.body.style.background = 'var(--navy-bg)';
             window.scrollTo(0, 0);
+            startTimelineSky();
             if (pushState) {
                 history.pushState({page: 'timeline'}, '', '/timeline');
             }
@@ -1152,26 +1273,76 @@
                 showHome(false);
             }
         }
-        initPage();
 
-        // Parallax effect for gradient background
-        window.addEventListener('scroll', () => {
-            const scrolled = window.pageYOffset;
-            const bg = document.getElementById('bgGradient');
-            // Shift gradient positions based on scroll for parallax effect
-            const offset = scrolled * 0.02;
-            bg.style.backgroundPosition = `
-                ${20 + offset}% ${30 + offset}%,
-                ${80 - offset}% ${15 + offset}%,
-                ${70 - offset}% ${70 - offset * 0.5}%,
-                ${30 + offset}% ${85 - offset}%,
-                ${50}% ${50 + offset * 0.5}%,
-                center
-            `;
+        // Parallax aurora + fog
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const skyLayers = [
+            { id: 'auroraTeal', x: 0.025, y: 0.04, rot: -8, rotAmp: 1.4, skew: 3.5, drift: 22, time: 0.85 },
+            { id: 'auroraCyan', x: -0.035, y: 0.06, rot: 6, rotAmp: 1.6, skew: 4, drift: 20, time: 1 },
+            { id: 'auroraOrange', x: 0.04, y: 0.09, rot: -5, rotAmp: 1.1, skew: 3, drift: 16, time: 0.7 },
+            { id: 'auroraStreakTeal', x: 0.05, y: 0.07, rot: -3, rotAmp: 0.8, skew: 5, drift: 18, time: 1.1 },
+            { id: 'auroraStreakCyan', x: -0.045, y: 0.1, rot: 4, rotAmp: 1, skew: 4.5, drift: 16, time: 0.95 },
+            { id: 'fogFar', x: 0.04, y: 0.1, rot: 0, rotAmp: 0.7, skew: 2, drift: 50, time: 1.15 },
+            { id: 'fogMid', x: -0.065, y: 0.16, rot: 2, rotAmp: 1, skew: 2.4, drift: 64, time: 1.5 },
+            { id: 'fogNear', x: 0.08, y: 0.24, rot: -1, rotAmp: 0.8, skew: 1.6, drift: 42, time: 1.85 }
+        ];
+
+        let skyRunning = false;
+        let skyRaf = 0;
+
+        function updateSky(scrollY, now) {
+            const t = reduceMotion ? 0 : now * 0.00008;
+            for (let i = 0; i < skyLayers.length; i++) {
+                const layer = skyLayers[i];
+                const el = document.getElementById(layer.id);
+                if (!el) continue;
+                const x = Math.sin(t * layer.time) * layer.drift + scrollY * layer.x;
+                const y = Math.cos(t * layer.time * 0.7) * (layer.drift * 0.45) + scrollY * layer.y * 0.18;
+                const rot = layer.rot + Math.sin(t * layer.time * 0.5) * layer.rotAmp;
+                const skew = Math.sin(t * layer.time + scrollY * 0.0005) * layer.skew;
+                el.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${rot}deg) skewX(${skew}deg)`;
+            }
+        }
+
+        function skyTick(now) {
+            if (!skyRunning) return;
+            updateSky(window.pageYOffset, now);
+            if (!reduceMotion) {
+                skyRaf = requestAnimationFrame(skyTick);
+            }
+        }
+
+        function startTimelineSky() {
+            if (skyRunning) {
+                if (reduceMotion) skyTick(0);
+                return;
+            }
+            skyRunning = true;
+            if (reduceMotion) {
+                skyTick(0);
+                return;
+            }
+            skyRaf = requestAnimationFrame(skyTick);
+        }
+
+        function stopTimelineSky() {
+            skyRunning = false;
+            if (skyRaf) cancelAnimationFrame(skyRaf);
+            skyRaf = 0;
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                if (skyRaf) cancelAnimationFrame(skyRaf);
+                skyRaf = 0;
+            } else if (skyRunning && !reduceMotion) {
+                skyRaf = requestAnimationFrame(skyTick);
+            }
         });
 
-        // Initialize
+        // Initialize after sky helpers exist — showTimeline/showHome touch those bindings
         buildTimeline();
+        initPage();
     </script>
 </body>
 </html>
