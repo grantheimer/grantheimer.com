@@ -1,5 +1,6 @@
 {
   "rewrites": [
-    { "source": "/timeline", "destination": "/index.html" }
+    { "source": "/timeline", "destination": "/index.html" },
+    { "source": "/drive", "destination": "/drive.html" }
   ]
 }
