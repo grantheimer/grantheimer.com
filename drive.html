@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Drive</title>
     <style>
         html, body {
@@ -21,27 +21,49 @@
         }
 
         #driveScroll {
-            height: 1400vh;
+            height: 5200vh;
+        }
+
+        #homeLink {
+            position: fixed;
+            top: max(14px, env(safe-area-inset-top));
+            left: max(14px, env(safe-area-inset-left));
+            z-index: 2;
+            color: #f5f5f5;
+            text-decoration: none;
+            font: 15px/1 Georgia, 'Times New Roman', serif;
+            letter-spacing: 0.02em;
+            padding: 10px 12px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            background: rgba(7, 9, 14, 0.55);
         }
 
         #soundBtn {
             position: fixed;
-            top: 18px;
-            right: 18px;
+            top: max(14px, env(safe-area-inset-top));
+            right: max(14px, env(safe-area-inset-right));
             z-index: 2;
-            padding: 8px 14px;
-            border-radius: 999px;
+            width: 44px;
+            height: 44px;
+            padding: 0;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
             border: 1px solid rgba(255, 255, 255, 0.4);
             background: rgba(7, 9, 14, 0.55);
             color: #f5f5f5;
-            font: 500 14px/1.2 Georgia, "Times New Roman", serif;
-            letter-spacing: 0.02em;
             cursor: pointer;
         }
 
-        #soundBtn[aria-pressed="true"] {
-            border-color: #7ee0ff;
-            color: #d8f6ff;
+        #soundBtn svg {
+            width: 22px;
+            height: 22px;
+            display: block;
+        }
+
+        #soundBtn[aria-pressed="true"] #speakerSlash {
+            display: none;
         }
 
         #driveError {
@@ -57,7 +79,13 @@
 </head>
 <body>
     <canvas id="driveCanvas"></canvas>
-    <button id="soundBtn" type="button" aria-pressed="false">Sound</button>
+    <a id="homeLink" href="/">Home</a>
+    <button id="soundBtn" type="button" aria-pressed="true" aria-label="Mute">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="currentColor" d="M4 9.2h3.4L12 5.2v13.6l-4.6-4H4z"/>
+            <path id="speakerSlash" d="M6 19.2L18.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+    </button>
     <div id="driveScroll"></div>
     <p id="driveError" hidden></p>
     <script type="importmap">
@@ -68,6 +96,6 @@
         }
     }
     </script>
-    <script type="module" src="./drive.js"></script>
+    <script type="module" src="./drive.js?v=110"></script>
 </body>
 </html>
