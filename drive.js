@@ -3,6 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const canvas = document.getElementById('driveCanvas');
 const soundBtn = document.getElementById('soundBtn');
@@ -93,6 +94,8 @@ go(130, 0, 0, 'liberty');
 go(28, 0, 0);
 
 const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.2);
+// The default 200 samples over 2.7km makes the car's speed visibly uneven.
+curve.arcLengthDivisions = 3000;
 const curveLength = curve.getLength();
 const tOf = {};
 
@@ -315,7 +318,7 @@ function buildRoad() {
         normals.push(0, 1, 0, 0, 1, 0);
         const v = t * 520;
         uvs.push(0, v, 1, v);
-        if (last >= 0) indices.push(last, last + 1, base, last + 1, base + 1, base);
+        if (last >= 0) indices.push(last, base, last + 1, last + 1, base, base + 1);
         last = base;
     }
     const geo = new THREE.BufferGeometry();
@@ -327,14 +330,13 @@ function buildRoad() {
         map: asphalt.map,
         bumpMap: asphalt.bumpMap,
         bumpScale: 0.18,
-        roughness: 0.38,
-        metalness: 0.16,
-        clearcoat: 0.42,
-        clearcoatRoughness: 0.28,
+        roughness: 0.62,
+        metalness: 0.05,
+        clearcoat: 0.22,
+        clearcoatRoughness: 0.5,
         emissive: 0x4a463e,
         emissiveMap: asphalt.map,
-        emissiveIntensity: 0.12,
-        side: THREE.DoubleSide
+        emissiveIntensity: 0.12
     }));
     road.receiveShadow = true;
     scene.add(road);
@@ -365,7 +367,7 @@ function buildShoulders() {
         }
         if (last >= 0) {
             indices.push(last, last + 1, base, last + 1, base + 1, base);
-            indices.push(last + 2, last + 3, base + 2, last + 3, base + 3, base + 2);
+            indices.push(last + 2, base + 2, last + 3, last + 3, base + 2, base + 3);
         }
         last = base;
     }
@@ -2557,11 +2559,8 @@ function makeFlame() {
     const inner = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.95, 8), innerMat);
     inner.rotation.x = -Math.PI / 2;
     inner.position.z = -0.48;
-    const glow = new THREE.PointLight(0xff5a18, 0, 7, 2);
-    glow.position.z = -0.45;
-    flame.add(outer, inner, glow);
+    flame.add(outer, inner);
     flame.userData.outerMat = outerMat;
-    flame.userData.glow = glow;
     flame.visible = false;
     return flame;
 }
@@ -2581,10 +2580,8 @@ function buildCar() {
         color: 0x05070c,
         metalness: 0,
         roughness: 0.02,
-        transmission: 0.78,
-        thickness: 0.4,
         transparent: true,
-        opacity: 0.45,
+        opacity: 0.72,
         envMap: carEnv,
         envMapIntensity: 1
     });
@@ -2721,6 +2718,7 @@ function buildCar() {
 
     car.userData.wheels = wheels;
     car.userData.flames = flames;
+    car.userData.tailGlow = tailGlow;
     scene.add(car);
     return car;
 }
@@ -3134,7 +3132,90 @@ function buildWorld() {
     lightsBetween('newyork', 'liberty', 0.012, 0.025);
 }
 
+function materialKey(material) {
+    const parts = [];
+    for (const key of Object.keys(material).sort()) {
+        if (key === 'uuid' || key === '_listeners' || key === 'version' || key === 'name') continue;
+        const value = material[key];
+        if (value && value.isTexture) parts.push(`${key}:${value.source.uuid}:${value.wrapS}:${value.wrapT}:${value.colorSpace}`);
+        else if (value && value.isColor) parts.push(`${key}:${value.r},${value.g},${value.b}`);
+        else if (value && value.toArray) parts.push(`${key}:${value.toArray()}`);
+        else if (typeof value === 'object' && value !== null) parts.push(`${key}:${JSON.stringify(value)}`);
+        else parts.push(`${key}:${value}`);
+    }
+    return parts.join('|');
+}
+
+// Scenery never moves, so meshes that share a look are baked into one mesh per
+// stretch of road. That is a few hundred draw calls instead of several thousand.
+function mergeScenery() {
+    const chunk = 250;
+    const batches = new Map();
+    const center = new THREE.Vector3();
+    scene.updateMatrixWorld(true);
+
+    scene.traverse((mesh) => {
+        const material = mesh.material;
+        if (!mesh.isMesh || mesh.children.length || Array.isArray(material)) return;
+        if (material.isShaderMaterial || (material.transparent && !material.alphaTest) || placeSigns.includes(mesh)) return;
+        for (let o = mesh; o; o = o.parent) if (o.name === 'sky' || !o.visible) return;
+        mesh.geometry.computeBoundingSphere();
+        if (mesh.geometry.boundingSphere.radius > chunk) return;
+
+        const maps = Object.keys(material).filter((key) => material[key]?.isTexture && key !== 'envMap');
+        for (const key of maps) material[key].updateMatrix();
+        const uv = maps.length ? material[maps[0]].matrix : null;
+        if (maps.some((key) => !material[key].matrix.equals(uv))) return;
+
+        center.copy(mesh.geometry.boundingSphere.center).applyMatrix4(mesh.matrixWorld);
+        const key = [
+            Math.floor(center.z / chunk), mesh.castShadow, mesh.receiveShadow,
+            Boolean(mesh.geometry.attributes.color), materialKey(material)
+        ].join('|');
+        if (!batches.has(key)) batches.set(key, { material, maps, items: [] });
+        batches.get(key).items.push({ mesh, uv });
+    });
+
+    for (const { material, maps, items } of batches.values()) {
+        if (items.length < 2) continue;
+        const geometries = items.map(({ mesh, uv }) => {
+            const geo = mesh.geometry.clone();
+            geo.morphAttributes = {};
+            geo.clearGroups();
+            for (const name of Object.keys(geo.attributes)) {
+                if (!['position', 'normal', 'uv', 'color'].includes(name)) geo.deleteAttribute(name);
+            }
+            const count = geo.attributes.position.count;
+            if (!geo.attributes.normal) geo.computeVertexNormals();
+            if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+            if (!geo.index) geo.setIndex(Array.from({ length: count }, (_, i) => i));
+            if (uv) geo.attributes.uv.applyMatrix3(uv);
+            geo.applyMatrix4(mesh.matrixWorld);
+            if (mesh.matrixWorld.determinant() < 0) {
+                const index = geo.index.array;
+                for (let i = 0; i < index.length; i += 3) [index[i], index[i + 1]] = [index[i + 1], index[i]];
+            }
+            return geo;
+        });
+        const merged = mergeGeometries(geometries);
+        if (!merged) continue;
+        const shared = material.clone();
+        for (const key of maps) {
+            shared[key] = material[key].clone();
+            shared[key].offset.set(0, 0);
+            shared[key].repeat.set(1, 1);
+            shared[key].rotation = 0;
+        }
+        const batch = new THREE.Mesh(merged, shared);
+        batch.castShadow = items[0].mesh.castShadow;
+        batch.receiveShadow = items[0].mesh.receiveShadow;
+        scene.add(batch);
+        for (const { mesh } of items) mesh.removeFromParent();
+    }
+}
+
 buildWorld();
+mergeScenery();
 const car = buildCar();
 const sky = scene.getObjectByName('sky');
 const contact = new THREE.Mesh(
@@ -3169,9 +3250,13 @@ composer.addPass(new RenderPass(scene, camera));
 composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.16, 0.32, 0.94));
 
 const mobileQuery = window.matchMedia('(max-width: 800px)');
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let quality = 1;
+let needsRender = true;
 
 function resize() {
-    const pr = Math.min(window.devicePixelRatio || 1, mobileQuery.matches ? 1.5 : 1.75);
+    const pr = quality * Math.min(window.devicePixelRatio || 1, mobileQuery.matches ? 1.5 : 1.75);
+    needsRender = true;
     renderer.setPixelRatio(pr);
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     composer.setPixelRatio(pr);
@@ -3181,6 +3266,7 @@ function resize() {
 }
 resize();
 window.addEventListener('resize', resize);
+canvas.addEventListener('webglcontextrestored', () => { needsRender = true; });
 
 function scrollProgress() {
     const max = document.documentElement.scrollHeight - window.innerHeight;
@@ -3222,7 +3308,9 @@ function aimPlaceSigns() {
     }
 }
 
-function updateCar(t, speed) {
+let lean = 0;
+
+function updateCar(t, speed, dt = 0) {
     const { p, tangent } = frameAt(t);
     car.visible = true;
     contact.visible = true;
@@ -3231,6 +3319,11 @@ function updateCar(t, speed) {
     const ahead = p.clone().add(tangent);
     car.up.set(0, 1, 0);
     car.lookAt(ahead);
+    const bend = frameAt(t + 14 / curveLength).tangent;
+    const turn = tangent.z * bend.x - tangent.x * bend.z;
+    const wantedLean = reducedMotion.matches ? 0 : THREE.MathUtils.clamp(turn * speed * 0.9, -0.09, 0.09);
+    lean += (wantedLean - lean) * (1 - Math.exp(-dt * 5));
+    car.rotateZ(lean);
     wheelSpin += (t - lastT) * curveLength / 0.34;
     for (const wheel of car.userData.wheels) wheel.rotation.x = wheelSpin;
     const boost = THREE.MathUtils.smoothstep(speed, 0.62, 0.94);
@@ -3241,19 +3334,26 @@ function updateCar(t, speed) {
         flame.visible = kick > 0.08;
         flame.scale.set(0.55 + kick * 0.9, 0.55 + kick * 0.9, 0.35 + kick * 2.1);
         flame.userData.outerMat.opacity = 0.35 + kick * 0.6;
-        flame.userData.glow.intensity = kick * 14;
     });
+
+    // One always-on light stands in for the flames. Changing how many lights are
+    // visible makes three.js recompile every shader, which froze the page.
+    car.userData.tailGlow.intensity = 4 + boost * 22;
 
     const mobile = mobileQuery.matches;
     const back = mobile ? 6.8 : 5.8;
     const lift = mobile ? 2.7 : 2.15;
-    camTarget.copy(p).addScaledVector(tangent, -back);
+    // Sit on the line the car just drove, and drop back a little with speed.
+    const trail = reducedMotion.matches ? 0 : speed * 1.4;
+    const heading = frameAt(t - 3 / curveLength).tangent;
+    camTarget.copy(p).addScaledVector(heading, -back - trail);
     camTarget.y += lift;
     lookTarget.copy(p).addScaledVector(tangent, mobile ? 13 : 16);
     lookTarget.y += mobile ? 1.7 : 1.35;
     camera.position.copy(camTarget);
     camera.up.set(0, 1, 0);
     camera.lookAt(lookTarget);
+    camera.rotateZ(lean * 0.4);
     moon.position.set(p.x - 28, p.y + 48, p.z + 16);
     moon.target.position.copy(p);
     moon.target.updateMatrixWorld();
@@ -3359,24 +3459,70 @@ soundBtn.addEventListener('click', async () => {
     await applySound();
 });
 
-function tick(now) {
-    const dt = Math.min(0.05, (now - lastNow) / 1000);
-    lastNow = now;
-    const progress = scrollProgress();
-    const t = 0.012 + progress * 0.97;
-    const rawSpeed = dt > 0 ? Math.min(1, Math.abs(t - lastT) / dt / 0.045) : 0;
-    smoothedSpeed += (rawSpeed - smoothedSpeed) * (rawSpeed < smoothedSpeed ? 0.28 : 0.16);
-    updateCar(t, smoothedSpeed);
-    updateAudio(smoothedSpeed, false);
-    lastT = t;
-    sky.position.copy(camera.position);
-    try {
-        composer.render();
-    } catch (err) {
-        errorEl.hidden = false;
-        errorEl.textContent = err.message || String(err);
+// Lower the resolution when frames run slow. If that does not help (a browser
+// capped at 30fps, say), go back up and stop trying.
+const pace = { frames: 0, time: 0, before: 0, done: false };
+
+function adaptQuality(frameMs) {
+    if (pace.done || frameMs > 250) return;
+    pace.frames++;
+    pace.time += frameMs;
+    if (pace.frames < 40) return;
+    const average = pace.time / pace.frames;
+    pace.frames = 0;
+    pace.time = 0;
+    if (pace.before && average > pace.before * 0.92) {
+        quality /= 0.8;
+        pace.done = true;
+        resize();
         return;
     }
+    pace.before = 0;
+    if (average < 21) return;
+    if (quality < 0.6) {
+        pace.done = true;
+        return;
+    }
+    pace.before = average;
+    quality *= 0.8;
+    resize();
+}
+
+let driveT = 0.012 + scrollProgress() * 0.97;
+let wasMoving = false;
+lastT = driveT;
+
+function tick(now) {
+    const frameMs = now - lastNow;
+    const dt = Math.min(0.05, Math.max(0, frameMs / 1000));
+    lastNow = now;
+
+    // Ease toward the scroll position so wheel clicks become continuous motion.
+    const target = 0.012 + scrollProgress() * 0.97;
+    driveT += (target - driveT) * (reducedMotion.matches ? 1 : 1 - Math.exp(-dt * 7));
+    if (Math.abs(target - driveT) < 1e-6) driveT = target;
+
+    const rawSpeed = dt > 0 ? Math.min(1, Math.abs(driveT - lastT) / dt / 0.045) : 0;
+    smoothedSpeed += (rawSpeed - smoothedSpeed) * (1 - Math.exp(-dt * (rawSpeed < smoothedSpeed ? 9 : 8)));
+    if (rawSpeed === 0 && smoothedSpeed < 0.001) smoothedSpeed = 0;
+    updateAudio(smoothedSpeed, false);
+
+    const moving = driveT !== lastT || smoothedSpeed > 0 || Math.abs(lean) > 0.0005;
+    if (moving || needsRender) {
+        needsRender = false;
+        updateCar(driveT, smoothedSpeed, dt);
+        sky.position.copy(camera.position);
+        try {
+            composer.render();
+        } catch (err) {
+            errorEl.hidden = false;
+            errorEl.textContent = err.message || String(err);
+            return;
+        }
+        if (moving && wasMoving) adaptQuality(frameMs);
+    }
+    wasMoving = moving;
+    lastT = driveT;
     requestAnimationFrame(tick);
 }
 

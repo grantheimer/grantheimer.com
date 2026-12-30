@@ -22,6 +22,13 @@ The site has three views:
 - **Timeline page** (`#timelinePage`) — dark navy animated timeline. Shown at `/timeline`. The home nav no longer links here.
 - **Drive page** (`drive.html`) — scroll-driven night chase. Shown at `/drive`.
 
+### Drive performance rules
+
+- `mergeScenery()` bakes everything from `buildWorld()` into a few static meshes. Anything that moves must be added after it runs, or be skipped inside it like `placeSigns`.
+- Never toggle a light's visibility or add lights while driving: three.js recompiles every shader and the page freezes. Change `intensity` instead.
+- Avoid `transmission` materials; they draw the whole scene a second time.
+- Bump the `?v=` number on `drive.js` in `drive.html` when `drive.js` changes.
+
 `showHome()` / `showTimeline()` swap CSS classes and use `history.pushState` for URL updates.
 
 ### Timeline layout
