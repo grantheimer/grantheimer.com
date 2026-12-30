@@ -95,7 +95,7 @@
                         assertApproxEqual(dec2010, expectedDec2010, 1e-6, 'December 2010 should map to 2010 + 11/12');
 
                         const present = parseDate('Present');
-                        assertEqual(present, 2026.5, 'Present should map to END_YEAR (mid-2026)');
+                        assertEqual(present, 2027.5, 'Present should map to END_YEAR (mid-2027)');
                     }
                 },
                 {
@@ -164,7 +164,7 @@
 
                         // Year markers from START_YEAR to END_YEAR inclusive
                         const yearMarkers = doc.querySelectorAll('.year-marker');
-                        assertEqual(yearMarkers.length, 18, 'There should be 18 year markers from 2009 to 2026 inclusive');
+                        assertEqual(yearMarkers.length, 19, 'There should be 19 year markers from 2009 to 2027 inclusive');
 
                         // Column lane counts
                         const cityLanes = doc.querySelectorAll('.entry-lane.city-lane');
@@ -186,7 +186,7 @@
                         assertEqual(firstCityNode.dataset.dates, firstCityData.start + ' - ' + firstCityData.end, 'City node data-dates should be formatted start - end');
 
                         // Container height should match configured year span
-                        const expectedHeight = (2026.5 - 2009) * 800;
+                        const expectedHeight = (2027.5 - 2009) * 800;
                         assertEqual(container.style.height, expectedHeight + 'px', 'Timeline container height should match total year span in pixels');
                     }
                 },

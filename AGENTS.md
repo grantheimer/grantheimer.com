@@ -1,10 +1,10 @@
-# CLAUDE.md
+# AGENTS.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to coding agents when working with code in this repository.
 
 ## Overview
 
-This is Grant Heimer's personal website (grantheimer.com). The entire site is a **single `index.html` file** with all CSS and JavaScript embedded — no build system, no package manager, no external dependencies (except Google Fonts). Deployed on Vercel; `vercel.json` rewrites `/timeline` to `index.html`.
+This is Grant Heimer's personal website (grantheimer.com). Home and timeline live in a **single `index.html` file** with all CSS and JavaScript embedded. The night drive lives in `drive.html` and `drive.js`. No build system or package manager. Deployed on Vercel; `vercel.json` rewrites `/timeline` to `index.html` and `/drive` to `drive.html`.
 
 ## Development
 
@@ -16,10 +16,11 @@ Deploy: push to `main` on GitHub; Vercel auto-deploys in ~30 seconds.
 
 ## Architecture
 
-The site has two views rendered inside a single HTML page, toggled via JS (no routing library):
+The site has three views:
 
-- **Home page** (`#homePage`) — clean white minimal bio. Shown by default at `/`.
-- **Timeline page** (`#timelinePage`) — dark navy animated timeline. Shown at `/timeline`.
+- **Home page** (`#homePage`) — clean white minimal bio. Shown by default at `/`. Nav is Home | Drive.
+- **Timeline page** (`#timelinePage`) — dark navy animated timeline. Shown at `/timeline`. The home nav no longer links here.
+- **Drive page** (`drive.html`) — scroll-driven night chase. Shown at `/drive`.
 
 `showHome()` / `showTimeline()` swap CSS classes and use `history.pushState` for URL updates.
 
@@ -37,7 +38,7 @@ Key layout constants in the `<script>` block:
 |---|---|---|
 | `YEAR_HEIGHT` | 800px | Pixels per year; controls total timeline length |
 | `SLOT_HEIGHT` | 220px | Minimum lane height; controls spacing between bumped nodes |
-| `START_YEAR` / `END_YEAR` | 2009 / 2026 | Year range rendered |
+| `START_YEAR` / `END_YEAR` | 2009 / 2027.5 | Year range rendered. "Present" maps to `END_YEAR`. |
 
 Column offsets (desktop: 90px, mobile: 65px, small mobile: 63px) are the half-node-width + gap. These appear in both CSS and must stay in sync if node sizes change.
 
