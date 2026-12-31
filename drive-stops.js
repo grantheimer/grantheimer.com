@@ -29,11 +29,11 @@ function brickMaterial(name, base, spread, mortar) {
     bricks.set(name, material);
     return material;
 }
-const redBrick = () => brickMaterial('red', [112, 44, 32], [58, 34, 26], '#8a7a6c');
+export const redBrick = () => brickMaterial('red', [112, 44, 32], [58, 34, 26], '#8a7a6c');
 const darkBrick = () => brickMaterial('dark', [88, 36, 28], [54, 28, 22], '#4a3c34');
-const tanBrick = () => brickMaterial('tan', [186, 172, 144], [44, 42, 38], '#8c8270');
+export const tanBrick = () => brickMaterial('tan', [186, 172, 144], [44, 42, 38], '#8c8270');
 
-function brickBox(k, material, w, h, d, x, y, z) {
+export function brickBox(k, material, w, h, d, x, y, z) {
     const geo = new THREE.BoxGeometry(w, h, d);
     const uv = geo.attributes.uv;
     const size = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
@@ -54,7 +54,7 @@ function panel(k, points, z, material) {
     k.mesh(geo.translate(0, 0, z), material);
 }
 
-const plate = (k, w, h, x, y, z, material) => k.mesh(new THREE.PlaneGeometry(w, h).translate(x, y, z), material);
+export const plate = (k, w, h, x, y, z, material) => k.mesh(new THREE.PlaneGeometry(w, h).translate(x, y, z), material);
 
 // Nose toward -z, tail lamps toward +z.
 function parkedCar(k, color, suv, x, z, turn = 0) {
