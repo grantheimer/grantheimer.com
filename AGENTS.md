@@ -4,7 +4,7 @@ This file provides guidance to coding agents when working with code in this repo
 
 ## Overview
 
-This is Grant Heimer's personal website (grantheimer.com). Home and timeline live in a **single `index.html` file** with all CSS and JavaScript embedded. The night drive lives in `drive.html` and `drive.js`. No build system or package manager. Deployed on Vercel; `vercel.json` rewrites `/timeline` to `index.html` and `/drive` to `drive.html`.
+This is Grant Heimer's personal website (grantheimer.com). Home and timeline live in a **single `index.html` file** with all CSS and JavaScript embedded. The night drive lives in `drive.html` and the `drive*.js` modules. No build system or package manager. Deployed on Vercel; `vercel.json` rewrites `/timeline` to `index.html` and `/drive` to `drive.html`.
 
 ## Development
 
@@ -22,12 +22,24 @@ The site has three views:
 - **Timeline page** (`#timelinePage`) — dark navy animated timeline. Shown at `/timeline`. The home nav no longer links here.
 - **Drive page** (`drive.html`) — scroll-driven night chase. Shown at `/drive`.
 
+### Drive files
+
+- `drive.js` — route, world layout, camera, scrolling, main loop
+- `drive-look.js` — sky and city moods, lamps, wet-road reflection, snow, film finish
+- `drive-car.js` — the car
+- `drive-landmarks.js` — the `Kit` builder, everyday buildings, every landmark, Bar Pisellino and its guests
+- `drive-terrain.js` — the Rockies with ski runs, and Uluru
+- `drive-sculptures.bin` — the Statue of Liberty and kangaroo meshes, baked by `node tools/bake-sculptures.mjs`
+
+`clearings` in `drive.js` keeps filler buildings out of the way of landmarks. `horizons` holds landscapes that only show near their own city.
+
 ### Drive performance rules
 
 - `mergeScenery()` bakes everything from `buildWorld()` into a few static meshes. Anything that moves must be added after it runs, or be skipped inside it like `placeSigns`.
 - Never toggle a light's visibility or add lights while driving: three.js recompiles every shader and the page freezes. Change `intensity` instead.
 - Avoid `transmission` materials; they draw the whole scene a second time.
-- Bump the `?v=` number on `drive.js` in `drive.html` when `drive.js` changes.
+- Bump the `?v=` number on `drive.js` in `drive.html` when `drive.js` changes. The other modules and the `.bin` file have their own `?v=` where they are imported; `drive-landmarks.js` is imported in two places that must match.
+- `warmUp()` compiles shaders and uploads textures before the first frame. Keep it, or the drive stutters as new things come into view.
 
 `showHome()` / `showTimeline()` swap CSS classes and use `history.pushState` for URL updates.
 
