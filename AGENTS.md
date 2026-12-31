@@ -41,7 +41,7 @@ Positions along the route (`t`) count in steps of `UNIT` (2707) meters, so an of
 
 `readScroll()` in `drive.js` gives faster scrolling more road per pixel, then moves the scrollbar to match once scrolling stops. Never move it while a finger is down: that cancels the touch. Scripted `scrollTo` calls map straight to the route.
 
-Each stop in `drive-stories.js` gets a plus on its sign (`storySigns` in `drive.js`, matched by `key`). `pullOver()` parks the car on the shoulder, turns the camera to the sign and opens the `#story` card; `driveOn()` undoes it. While `stop.story` or `stop.cruise` is set the car drives itself and `watchScroll()` replaces `readScroll()`.
+Each stop in `drive-stories.js` gets a plus on its sign (`storySigns` in `drive.js`, matched by `key`). `pullOver()` parks the car on the shoulder, turns the camera to the sign and opens the `#story` card; `driveOn()` undoes it. While `stop.story` or `stop.cruise` is set the car drives itself and `watchScroll()` replaces `readScroll()`. `aimCamera()` caps how fast the view turns (`MAX_TURN`) and `bendLimit()` slows the car for curves; never aim the camera straight at a sign, because passing it whips the view around.
 
 `clearings` in `drive.js` keeps filler buildings out of the way of landmarks. `horizons` holds landscapes that only show near their own city.
 

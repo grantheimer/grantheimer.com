@@ -350,6 +350,22 @@ async function loadLogo([file, panel = '#efe9dc']) {
     }
 }
 
+const signCase = new THREE.MeshStandardMaterial({ color: 0x5a606a, metalness: 0.6, roughness: 0.45, emissive: 0x2a2e36, emissiveIntensity: 0.6 });
+
+// Give a flat sign a metal case and the same face, the right way round, on the back.
+function solidSign(front) {
+    const { width, height } = front.geometry.parameters;
+    const depth = 0.3;
+    const back = new THREE.Mesh(front.geometry, front.material);
+    back.rotation.y = Math.PI;
+    back.position.z = -depth - 0.04;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(width + 0.24, height + 0.24, depth), signCase);
+    body.position.z = -depth / 2 - 0.02;
+    front.add(body, back);
+    for (const part of [front, back, body]) part.userData.sign = true;
+    return front;
+}
+
 function makeLogoSign({ image, panel }) {
     const aspect = image.naturalWidth / image.naturalHeight;
     const c = document.createElement('canvas');
@@ -373,11 +389,11 @@ function makeLogoSign({ image, panel }) {
     const mesh = new THREE.Mesh(
         new THREE.PlaneGeometry(width, width / shape),
         new THREE.MeshStandardMaterial({
-            map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: dark ? 1.5 : 0.62, roughness: 0.5, side: THREE.DoubleSide
+            map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: dark ? 1.5 : 0.62, roughness: 0.5
         })
     );
     mesh.userData.width = width;
-    return mesh;
+    return solidSign(mesh);
 }
 
 function makeSign(text, width, accent) {
@@ -411,17 +427,16 @@ function makeSign(text, width, accent) {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
     const height = width * (signCanvas.height / signCanvas.width);
-    return new THREE.Mesh(
+    return solidSign(new THREE.Mesh(
         new THREE.PlaneGeometry(width, height),
         new THREE.MeshStandardMaterial({
             map: tex,
             emissiveMap: tex,
             emissive: 0xffffff,
             emissiveIntensity: 1.15,
-            roughness: 0.3,
-            side: THREE.DoubleSide
+            roughness: 0.3
         })
-    );
+    ));
 }
 
 function addSign(text, t, y, width, accent) {
@@ -1227,7 +1242,7 @@ function mergeScenery() {
     scene.traverse((mesh) => {
         const material = mesh.material;
         if (!mesh.isMesh || mesh.isInstancedMesh || mesh.children.length || Array.isArray(material)) return;
-        if (mesh.name === 'ground' || material.isShaderMaterial || (material.transparent && !material.alphaTest) || placeSigns.includes(mesh) || mesh.userData.t) return;
+        if (mesh.name === 'ground' || material.isShaderMaterial || (material.transparent && !material.alphaTest) || mesh.userData.sign) return;
         for (let o = mesh; o; o = o.parent) if (o.name === 'sky' || !o.visible || horizons.some((h) => h.object === o)) return;
         mesh.geometry.computeBoundingSphere();
         if (mesh.geometry.boundingSphere.radius > chunk) return;
@@ -1579,7 +1594,7 @@ function updateCar(t, speed, dt = 0) {
     const finale = THREE.MathUtils.smoothstep(t, ROUTE_END - 0.016, ROUTE_END);
     lookTarget.y += finale * 2.9;
     camTarget.y -= finale * 0.55;
-    if (stop.gaze > 0) gazeAtStop(p, mobile);
+    if (stop.gaze > 0) gazeAtStop(p, tangent, mobile);
     camera.position.copy(camTarget);
     camera.up.set(0, 1, 0);
     camera.lookAt(lookTarget);
@@ -1610,19 +1625,25 @@ const SHOULDER = 4.6; // meters right of the lane
 const MERGE = 24; // meters of road it takes to pull over or back out
 const stop = {
     story: null, // the open story
-    cruise: null, // where the car is driving itself: { to, w }
+    cruise: null, // where the car is driving itself: { to, brake }
     velocity: 0, // meters a second, while cruising
     gaze: 0, // 0 camera on the road, 1 camera on the sign
+    yaw: 0, // how far the camera has turned from the road toward the sign
+    turning: 0, // radians a second
+    rise: 0, // slope of the view up to the sign
     panel: 0, // 0 full view, 1 view moved over for the card
     clock: 0,
-    bays: [], // places along the route where the car is on the shoulder
+    bays: [], // where the car is on the shoulder: { t, length } of road to pull over in
     settled: false, // scrolling has gone quiet since the stop began
     scrolled: 0,
     moved: 0,
     cutting: 0
 };
+const MAX_TURN = 0.5; // radians a second, so the view never whips around
+const MAX_YAW = 0.8;
+const TOP_SPEED = 85; // meters a second between stops
+const LONG_HAUL = 450; // meters; further than any two neighbors, so skip the drive
 const focus = new THREE.Vector3();
-const focusTarget = new THREE.Vector3();
 const cardParts = Object.fromEntries(['name', 'when', 'text', 'count', 'prev', 'next', 'close'].map((id) => [id, document.getElementById(`story-${id}`)]));
 
 const places = stories.map((story, index) => {
@@ -1656,7 +1677,10 @@ captionEl.addEventListener('click', () => {
 
 function laneAt(t) {
     let lane = 0;
-    for (const bay of stop.bays) lane = Math.max(lane, 1 - THREE.MathUtils.smoothstep(Math.abs(t - bay) * UNIT, 0, MERGE));
+    for (const { t: at, length } of stop.bays) {
+        // With little road left, pull over only part of the way rather than swerve.
+        lane = Math.max(lane, length / MERGE * (1 - THREE.MathUtils.smoothstep(Math.abs(t - at) * UNIT, 0, length)));
+    }
     return lane * SHOULDER;
 }
 
@@ -1685,28 +1709,32 @@ function pullOver(place) {
     const { park } = place;
     const now = stop.cruise ? stop.cruise.to : driveT;
     // Two places can share a stretch of curb: stay put and just look the other way.
-    const parkedHere = !first && park < now + 8 / UNIT && park > now - 24 / UNIT;
-    if (reducedMotion.matches) {
-        if (!parkedHere) cutTo(park, park);
-        else { stop.gaze = 1; focus.copy(place.at); }
-    } else if (parkedHere) {
-        return;
-    } else if (!first && park < now) {
+    const parkedHere = !first && Math.abs(park - now) < 8 / UNIT;
+    // Room to brake gently, and the last point from which the sign is still ahead.
+    const speed = Math.max(0, stop.velocity);
+    const room = Math.max(5, speed * 0.2 + speed * speed / 220);
+    const to = Math.max(park, driveT + room / UNIT);
+    if (parkedHere) {
+        if (reducedMotion.matches) needsRender = true;
+    } else if (reducedMotion.matches) {
+        cutTo(park, park);
+    } else if (to > place.t - 11 / UNIT || to - driveT > LONG_HAUL / UNIT) {
         cutTo(park - 34 / UNIT, park);
     } else {
-        const w = park - driveT > 150 / UNIT ? 1.7 : 2.1;
-        const room = Math.max(MERGE + 2, stop.velocity / w);
-        startCruise(Math.max(park, driveT + room / UNIT), w);
-        stop.bays = stop.bays.filter((bay) => Math.abs(bay - driveT) * UNIT < MERGE);
-        stop.bays.push(stop.cruise.to);
+        clearTimeout(stop.cutting);
+        canvas.classList.remove('cut');
+        startCruise(to);
+        stop.bays = stop.bays.filter((bay) => Math.abs(bay.t - driveT) * UNIT < bay.length);
+        stop.bays.push({ t: to, length: Math.min(MERGE, (to - driveT) * UNIT) });
     }
 }
 
-function startCruise(to, w) {
-    stop.cruise = { to: Math.min(ROUTE_END, to), w };
+function startCruise(to) {
+    const distance = Math.max(1, (to - driveT) * UNIT);
+    stop.cruise = { to: Math.min(ROUTE_END, to), brake: Math.max(38, stop.velocity ** 2 / (1.7 * distance)) };
 }
 
-// Going back a stop: fade out and roll in again, since the road is one way.
+// Going back, skipping several stops, or tapping too late to stop: fade out and roll in again.
 function cutTo(from, park) {
     clearTimeout(stop.cutting);
     stop.cruise = null;
@@ -1716,11 +1744,11 @@ function cutTo(from, park) {
         if (!stop.story) return;
         driveT = lastT = target = Math.max(ROUTE_START, from);
         stop.velocity = smoothedSpeed = 0;
-        stop.bays = [park];
+        stop.bays = [{ t: park, length: MERGE }];
         stop.gaze = from === park ? 1 : 0;
-        focus.copy(stop.story.at);
+        stop.yaw = stop.turning = 0;
         if (from === park) syncPage();
-        else startCruise(park, 2.1);
+        else startCruise(park);
         needsRender = true;
     }, 240);
 }
@@ -1745,7 +1773,7 @@ function driveOn(byScrolling) {
     } else if (byScrolling) {
         endCruise();
     } else {
-        startCruise(driveT + (MERGE + 6) / UNIT, 1.5);
+        startCruise(driveT + (MERGE + 6) / UNIT);
     }
     needsRender = true;
 }
@@ -1786,16 +1814,28 @@ function watchScroll(now) {
     }
 }
 
+// How fast the car may go and still take the bends ahead at an easy turn.
+function bendLimit(brake) {
+    let limit = TOP_SPEED;
+    let from = frameAt(driveT).tangent;
+    for (let ahead = 0; ahead < 96; ahead += 8) {
+        const next = frameAt(driveT + (ahead + 8) / UNIT).tangent;
+        const corner = 8 * 0.55 / Math.max(0.001, from.angleTo(next));
+        limit = Math.min(limit, Math.sqrt(corner * corner + 2 * brake * ahead));
+        from = next;
+    }
+    return limit;
+}
+
 function updateStop(now, dt) {
     if (stop.cruise) {
-        // A critically damped spring, so it leaves at the speed it was already going.
-        const { to, w } = stop.cruise;
-        const x = (driveT - to) * UNIT;
-        const push = (stop.velocity + w * x) * dt;
-        const decay = Math.exp(-w * dt);
-        stop.velocity = (stop.velocity - w * push) * decay;
-        driveT = to + (x + push) * decay / UNIT;
-        if (Math.abs(driveT - to) * UNIT < 0.06 || (x < 0) !== (driveT < to)) {
+        // Pull away, hold a steady pace, brake, and roll the last few meters.
+        const { to, brake } = stop.cruise;
+        const left = Math.max(0, (to - driveT) * UNIT);
+        const pace = Math.min(TOP_SPEED, Math.sqrt(2 * brake * left), left * 2, bendLimit(brake));
+        stop.velocity += Math.min((pace - stop.velocity) * (1 - Math.exp(-dt * 9)), 42 * dt);
+        driveT = Math.min(to, driveT + stop.velocity * dt / UNIT);
+        if ((to - driveT) * UNIT < 0.06) {
             driveT = to;
             stop.cruise = null;
             stop.velocity = 0;
@@ -1807,38 +1847,68 @@ function updateStop(now, dt) {
         if (stop.bays.length && laneAt(driveT) === 0) stop.bays = [];
     }
 
-    const arriving = stop.story && !canvas.classList.contains('cut') && (!stop.cruise || (stop.cruise.to - driveT) * UNIT < 16);
+    const arriving = stop.story && !canvas.classList.contains('cut') && (!stop.cruise || (stop.cruise.to - driveT) * UNIT < 30);
     const ease = (value, goal, rate) => {
         if (reducedMotion.matches || Math.abs(goal - value) < 0.0015) return goal;
         return value + (goal - value) * (1 - Math.exp(-dt * rate));
     };
     const before = stop.gaze + stop.panel;
-    if (stop.gaze === 0 && arriving) focus.copy(stop.story.at);
-    stop.gaze = ease(stop.gaze, arriving ? 1 : 0, stop.story ? 2.4 : 3.2);
-    stop.panel = ease(stop.panel, stop.story ? 1 : 0, 3.2);
+    stop.gaze = ease(stop.gaze, arriving ? 1 : 0, 1.5);
+    stop.panel = ease(stop.panel, stop.story ? 1 : 0, 2.2);
     if (stop.gaze > 0) stop.clock += dt;
     else stop.clock = 0;
-    let turning = false;
-    if (arriving) {
-        turning = focus.distanceToSquared(stop.story.at) > 0.01;
-        focus.lerp(stop.story.at, 1 - Math.exp(-dt * 2.6));
-    }
+    const turning = aimCamera(Boolean(arriving), dt);
     return Boolean(stop.cruise) || turning || before !== stop.gaze + stop.panel;
 }
 
 const gazeAt = new THREE.Vector3();
 const gazeLook = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
 
-// Swing the camera round behind the car's outside shoulder to take in the sign.
-function gazeAtStop(p, mobile) {
-    gazeAt.copy(focus).sub(p).setY(0);
-    const distance = Math.max(1, gazeAt.length());
-    gazeAt.divideScalar(distance);
-    const drift = reducedMotion.matches ? 0 : Math.sin(stop.clock * 0.22) * 0.07;
-    gazeAt.applyAxisAngle(camera.up.set(0, 1, 0), drift);
+// Turn toward the sign, or back to the road, like a slow pan: it eases in and out
+// and never goes faster than MAX_TURN, however close the sign is.
+function aimCamera(arriving, dt) {
+    if (stop.gaze === 0) {
+        stop.yaw = stop.turning = 0;
+        return false;
+    }
+    let yaw = 0;
+    if (arriving) {
+        const { p, tangent, side } = frameAt(driveT);
+        p.addScaledVector(side, laneAt(driveT));
+        const dx = stop.story.at.x - p.x;
+        const dz = stop.story.at.z - p.z;
+        yaw = THREE.MathUtils.clamp(Math.atan2(dx, dz) - Math.atan2(tangent.x, tangent.z), -Math.PI * 2, Math.PI * 2);
+        yaw = THREE.MathUtils.clamp(Math.atan2(Math.sin(yaw), Math.cos(yaw)), -MAX_YAW, MAX_YAW);
+        const rise = Math.min(0.24, stop.story.at.y * 0.5 / Math.max(12, Math.hypot(dx, dz)));
+        if (reducedMotion.matches || stop.clock <= dt * 1.5) {
+            stop.rise = rise;
+            focus.copy(stop.story.at);
+        }
+        stop.rise += (rise - stop.rise) * (1 - Math.exp(-dt * 1.6));
+        focus.lerp(stop.story.at, 1 - Math.exp(-dt * 1.8));
+    }
+    const off = yaw - stop.yaw;
+    if (reducedMotion.matches || (Math.abs(off) < 0.0005 && Math.abs(stop.turning) < 0.001)) {
+        stop.yaw = yaw;
+        stop.turning = 0;
+        return false;
+    }
+    const wanted = THREE.MathUtils.clamp(off * 1.7, -MAX_TURN, MAX_TURN);
+    stop.turning += (wanted - stop.turning) * (1 - Math.exp(-dt * 6));
+    stop.yaw += stop.turning * dt;
+    return true;
+}
+
+// Swing the camera round behind the car to take in the sign.
+function gazeAtStop(p, tangent, mobile) {
+    const drift = reducedMotion.matches ? 0 : Math.sin(stop.clock * 0.22) * 0.05;
+    gazeAt.set(tangent.x, 0, tangent.z).normalize().applyAxisAngle(UP, stop.yaw + drift);
     const k = THREE.MathUtils.smootherstep(stop.gaze, 0, 1);
-    gazeLook.copy(p).addScaledVector(gazeAt, distance).setY(p.y + focus.y * 0.5);
-    camTarget.lerp(focusTarget.copy(p).addScaledVector(gazeAt, mobile ? -8.4 : -7.8).setY(p.y + (mobile ? 2.3 : 1.9)), k);
+    const height = mobile ? 2.3 : 1.9;
+    gazeLook.copy(p).addScaledVector(gazeAt, 26);
+    gazeLook.y = p.y + stop.rise * 26;
+    camTarget.lerp(gazeAt.multiplyScalar(mobile ? -8.4 : -7.8).add(p).setY(p.y + height), k);
     lookTarget.lerp(gazeLook, k);
 }
 
@@ -1857,6 +1927,7 @@ function updatePluses(t) {
         uFocus.value.z = screen.x / 2 + 0.5;
         uFocus.value.w = screen.y / 2 + 0.5;
     }
+    const shown = [];
     for (const { sign, button, t: at } of places) {
         const ahead = (at - t) * UNIT;
         let show = !stop.story && !stop.cruise && ahead > 14 && ahead < 95;
@@ -1870,10 +1941,13 @@ function updatePluses(t) {
             screen.project(camera);
             show = screen.z < 1 && Math.abs(screen.x) < 1.25 && Math.abs(screen.y) < 1.4;
         }
-        if (button.hidden === show) button.hidden = !show;
-        if (!show) continue;
         const px = THREE.MathUtils.clamp((screen.x / 2 + 0.5) * window.innerWidth, 26, window.innerWidth - 26);
         const py = THREE.MathUtils.clamp((0.5 - screen.y / 2) * window.innerHeight, 90, window.innerHeight - 90);
+        // A sign tucked behind a nearer one waits its turn.
+        if (shown.some(([x, y]) => Math.hypot(px - x, py - y) < 60)) show = false;
+        if (button.hidden === show) button.hidden = !show;
+        if (!show) continue;
+        shown.push([px, py]);
         button.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
     }
 }
