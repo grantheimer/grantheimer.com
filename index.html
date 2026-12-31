@@ -356,38 +356,13 @@
             animation: headlights 2.4s linear infinite;
         }
 
-        #cities {
-            position: relative;
-            width: 100%;
-            height: 22px;
-            margin-top: 6px;
-            color: #a8a196;
-            font: 13px/22px Georgia, 'Times New Roman', serif;
-            letter-spacing: 0.05em;
-            text-align: center;
-        }
-
-        #cities span {
-            position: absolute;
-            inset: 0;
-            opacity: 0;
-            animation: passing 7.2s linear infinite backwards;
-        }
-
         @keyframes headlights {
             from { transform: translateX(-26%); }
             to { transform: translateX(26%); }
         }
 
-        @keyframes passing {
-            0% { opacity: 0; transform: translateY(4px); }
-            4%, 13% { opacity: 1; transform: none; }
-            17%, 100% { opacity: 0; transform: translateY(-4px); }
-        }
-
         @media (prefers-reduced-motion: reduce) {
-            #loader p::after,
-            #cities { display: none; }
+            #loader p::after { display: none; }
         }
 
         #fallback {
@@ -453,7 +428,7 @@
             <button id="story-next" type="button">Next</button>
         </nav>
     </section>
-    <div id="loader"><p role="status">Your drive is loading</p><div id="cities" aria-hidden="true"><span style="animation-delay:0.0s">Dallas</span><span style="animation-delay:1.2s">Austin</span><span style="animation-delay:2.4s">Canberra</span><span style="animation-delay:3.6s">Denver</span><span style="animation-delay:4.8s">Charleston</span><span style="animation-delay:6.0s">New York</span></div></div>
+    <div id="loader"><p role="status">Your drive is loading</p></div>
     <div id="fallback" hidden><p>This drive needs 3D graphics, and they couldn’t start here. <a href="/about">Read about Grant instead</a>.</p></div>
     <noscript><style>#loader { display: none; }</style><p style="color:#f5f0e6;text-align:center;padding-top:40vh">This drive needs JavaScript. <a href="/about" style="color:#ffc27a">Read about Grant instead</a>.</p></noscript>
     <script>
@@ -478,6 +453,6 @@
         }
     }
     </script>
-    <script type="module" src="./drive.js?v=120" onerror="driveFailed()"></script>
+    <script type="module" src="./drive.js?v=121" onerror="driveFailed()"></script>
 </body>
 </html>

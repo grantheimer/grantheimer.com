@@ -9,7 +9,9 @@ import {
 import { buildCar } from './drive-car.js?v=2';
 import * as LM from './drive-landmarks.js?v=3';
 import { frontRange, rockies, uluru } from './drive-terrain.js?v=4';
-import * as Stops from './drive-stops.js?v=3';
+import * as Stops from './drive-stops.js?v=4';
+import { commodore, discoTime, iceHouse } from './drive-locals.js?v=1';
+import { hudsonWalk } from './drive-hudson.js?v=1';
 import * as Grove from './drive-grove.js?v=1';
 import { partyBoat } from './drive-boat.js?v=1';
 import { stories } from './drive-stories.js?v=2';
@@ -439,7 +441,8 @@ function signLines(text) {
 // Panels are lit off-white unless the brand has a version for dark backgrounds.
 const LOGOS = {
     smu: ['smu.svg'], dallas: ['dallas.svg'], hodges: ['hodges.png'], longhorn: ['longhorn.svg', '#0b0907'],
-    ut: ['ut.svg'], anu: ['anu.svg'], org: ['org.webp'], amd: ['amd.svg', '#07080a'], ghx: ['ghx.svg'], imo: ['imo.svg']
+    ut: ['ut.svg'], anu: ['anu.svg'], org: ['org.webp'], amd: ['amd.svg', '#07080a'], ghx: ['ghx.svg'], imo: ['imo.svg'],
+    katy: ['katy-trail.png']
 };
 
 async function loadLogo([file, panel = '#efe9dc']) {
@@ -565,6 +568,7 @@ const CZECH = lerpT('hodges', 'austin-1', 0.5);
 const CZECH_BACK = lerpT('amd', 'dallas-2', 0.45);
 const PITT = tOf.charleston + 0.037;
 const PITT_LENGTH = 116;
+const COMMODORE = tOf.charleston + 0.0125;
 
 // Stretches kept clear so landmarks can be seen coming: [from, to, side].
 // Cities whose sign hangs ahead of the middle of town: by Ten Barrel, by Bar Pisellino.
@@ -577,6 +581,7 @@ const clearings = [
     [tOf['ut-1'] - 0.016, tOf['ut-1'] + 0.012, 1],
     [tOf.anu + 0.003, tOf['ut-2'] - 0.003, 1],
     [tOf['dallas-2'] - 0.028, tOf['dallas-2'] - 0.014, -1],
+    [tOf.allegro - 0.0095, tOf.allegro + 0.0095, -1],
     [tOf.denver - 0.045, tOf.denver - 0.024, -1],
     [tOf.denver - 0.06, tOf.denver - 0.004, 1],
     [tOf.denver + 0.001, tOf.denver + 0.06, 1],
@@ -825,7 +830,8 @@ function addHarbor() {
         scene.add(object);
         return object;
     };
-    put(LM.harborEdge(150), 0.6, 0);
+    put(LM.harborEdge(60), 0.6, 0);
+    for (const hand of [1, -1]) put(hudsonWalk(hand), 0.6, 0).userData.from = tOf.newyork - 0.09;
     const water = new THREE.Mesh(
         new THREE.PlaneGeometry(2600, 1500).rotateX(-Math.PI / 2),
         reflection.wet(new THREE.MeshStandardMaterial({ color: 0x0a1c2a, roughness: 0.95, metalness: 0 }), 2)
@@ -1295,6 +1301,7 @@ function buildWorld() {
     addBlock(tOf['ut-2'], austin);
     addBlock(tOf['dallas-2'], dallas);
     addLandmark(LM.reunionTower(), tOf['dallas-2'] - 0.02, -1, 15);
+    addLandmark(iceHouse(logos.katy), tOf.allegro, -1, 10.6);
     addBlock(tOf.denver, denver);
     addMountains(tOf.denver);
     addLandmark(LM.brewery(), tOf.denver - 0.032, -1, 18, 0.35);
@@ -1305,6 +1312,7 @@ function buildWorld() {
     }
     addLandmark(LM.steepleChurch(), tOf.charleston + 0.013, 1, 16, 0.85);
     addLandmark(LM.steepleChurch(), tOf.charleston + 0.025, -1, 17, 0.7, 0.85);
+    addLandmark(commodore(), COMMODORE, -1, 14, 0.3);
     addPalmettoRow(tOf.charleston - 0.044, 0.0065, 5);
     addPittStreet();
     addLandmark(Stops.cloakRoom(), tOf['austin-2'] - 0.002, -1, 16.5, 0.75);
@@ -1370,6 +1378,9 @@ function materialKey(material) {
 
 // Scenery never moves, so meshes that share a look are baked into one mesh per
 // stretch of road. That is a few hundred draw calls instead of several thousand.
+// Detailed places far down a straight road, left out until the car gets there: { object, from }.
+const lateScenery = [];
+
 function mergeScenery() {
     const chunk = 250;
     const batches = new Map();
@@ -1380,6 +1391,8 @@ function mergeScenery() {
         const material = mesh.material;
         if (!mesh.isMesh || mesh.isInstancedMesh || mesh.children.length || Array.isArray(material)) return;
         if (mesh.name === 'ground' || material.isShaderMaterial || (material.transparent && !material.alphaTest) || mesh.userData.sign) return;
+        let from = 0;
+        for (let o = mesh; o; o = o.parent) from = o.userData.from ?? from;
         for (let o = mesh; o; o = o.parent) if (o.name === 'sky' || !o.visible || horizons.some((h) => h.object === o)) return;
         mesh.geometry.computeBoundingSphere();
         if (mesh.geometry.boundingSphere.radius > chunk) return;
@@ -1392,14 +1405,17 @@ function mergeScenery() {
         center.copy(mesh.geometry.boundingSphere.center).applyMatrix4(mesh.matrixWorld);
         const key = [
             Math.floor(center.z / chunk), mesh.castShadow, mesh.receiveShadow,
-            Boolean(mesh.geometry.attributes.color), materialKey(material)
+            Boolean(mesh.geometry.attributes.color), materialKey(material), from
         ].join('|');
-        if (!batches.has(key)) batches.set(key, { material, maps, items: [] });
+        if (!batches.has(key)) batches.set(key, { material, maps, from, items: [] });
         batches.get(key).items.push({ mesh, uv });
     });
 
-    for (const { material, maps, items } of batches.values()) {
-        if (items.length < 2) continue;
+    for (const { material, maps, from, items } of batches.values()) {
+        if (items.length < 2) {
+            if (from) lateScenery.push({ object: items[0].mesh, from });
+            continue;
+        }
         const geometries = items.map(({ mesh, uv }) => {
             const geo = mesh.geometry.clone();
             geo.morphAttributes = {};
@@ -1433,6 +1449,7 @@ function mergeScenery() {
         batch.castShadow = items[0].mesh.castShadow;
         batch.receiveShadow = items[0].mesh.receiveShadow;
         scene.add(batch);
+        if (from) lateScenery.push({ object: batch, from });
         for (const { mesh } of items) mesh.removeFromParent();
     }
 }
@@ -1592,6 +1609,9 @@ function updatePlate(t) {
 }
 
 function updateLook(t, p, tangent, time) {
+    // Drawn once behind the loading screen, so the graphics card already has it later.
+    const loading = !document.body.classList.contains('ready');
+    for (const { object, from } of lateScenery) object.visible = loading || t > from;
     for (const { object, from, to, gone, ahead } of horizons) {
         const up = THREE.MathUtils.smoothstep(t, from, to) * (1 - THREE.MathUtils.smoothstep(t, gone - 0.024, gone));
         object.visible = up > 0.01 && t < gone;
@@ -2400,7 +2420,9 @@ function tick(now) {
     const moving = turning || driveT !== lastT || smoothedSpeed > 0 || Math.abs(lean) > 0.0005;
     if (moving || !restingSince) restingSince = now;
     // Parked: keep snow, clouds and stars alive at half rate, then rest.
-    const ambient = !moving && !reducedMotion.matches && now - restingSince < 45000;
+    const nearDisco = Math.abs(driveT - COMMODORE) < 0.02; // the mirror ball never stops
+    if (!reducedMotion.matches) discoTime.value += dt;
+    const ambient = !moving && !reducedMotion.matches && (now - restingSince < 45000 || nearDisco);
     skipped = ambient && !skipped;
     if (moving || needsRender || (ambient && !skipped)) {
         needsRender = false;
