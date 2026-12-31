@@ -2,19 +2,21 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
     applySky, createFinish, createLamps, createMoods, createNightEnvironment, createReflection, createSky, createSnow
 } from './drive-look.js?v=4';
-import { buildCar } from './drive-car.js?v=2';
-import * as LM from './drive-landmarks.js?v=4';
-import { frontRange, rockies, uluru } from './drive-terrain.js?v=5';
-import * as Stops from './drive-stops.js?v=5';
-import { commodore, discoTime, iceHouse } from './drive-locals.js?v=2';
-import { hudsonWalk, jerseyShore } from './drive-hudson.js?v=2';
-import * as Grove from './drive-grove.js?v=2';
-import { partyBoat } from './drive-boat.js?v=2';
+import { buildCar } from './drive-car.js?v=3';
+import * as LM from './drive-landmarks.js?v=5';
+import { frontRange, rockies, uluru } from './drive-terrain.js?v=6';
+import * as Stops from './drive-stops.js?v=6';
+import { commodore, discoTime, iceHouse } from './drive-locals.js?v=3';
+import { hudsonWalk, jerseyShore } from './drive-hudson.js?v=3';
+import * as Grove from './drive-grove.js?v=3';
+import { partyBoat } from './drive-boat.js?v=3';
 import { stories } from './drive-stories.js?v=2';
+import { fit, pack, releaseShapes, sendPictures } from './drive-pack.js?v=1';
+
+if (window.driveCrashed) throw new Error('The last try ran out of memory while loading.');
 
 const canvas = document.getElementById('driveCanvas');
 const soundBtn = document.getElementById('soundBtn');
@@ -181,7 +183,7 @@ function makeAsphalt() {
         pixels.data[i + 3] = 255;
     }
     bg.putImageData(pixels, 0, 0);
-    const map = new THREE.CanvasTexture(c);
+    const map = new THREE.CanvasTexture(fit(c));
     map.colorSpace = THREE.SRGBColorSpace;
     map.wrapS = THREE.RepeatWrapping;
     map.wrapT = THREE.RepeatWrapping;
@@ -359,7 +361,7 @@ function buildVerge() {
         g.fillStyle = rand(i) > 0.5 ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.2)';
         g.fillRect(rand(i * 3.1) * 256, rand(i * 5.3) * 256, 1 + rand(i * 7) * 3, 1 + rand(i * 9) * 3);
     }
-    const map = new THREE.CanvasTexture(c);
+    const map = new THREE.CanvasTexture(fit(c));
     map.colorSpace = THREE.SRGBColorSpace;
     map.wrapS = map.wrapT = THREE.RepeatWrapping;
     map.anisotropy = 8;
@@ -503,10 +505,10 @@ function makeLogoSign({ image, panel }) {
     g.fillStyle = panel;
     g.fillRect(0, 0, c.width, c.height);
     g.drawImage(image, (c.width - w) / 2, pad, w, h);
-    const tex = new THREE.CanvasTexture(c);
+    const shape = c.width / c.height;
+    const tex = new THREE.CanvasTexture(fit(c));
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
-    const shape = c.width / c.height;
     const width = Math.min(10.5, Math.sqrt(25 * shape));
     const dark = panel !== '#efe9dc';
     const mesh = new THREE.Mesh(
@@ -546,10 +548,10 @@ function makeSign(text, width, accent) {
     lines.forEach((line, index) => {
         g.fillText(line, signCanvas.width / 2, padY + lineH * (index + 0.5));
     });
-    const tex = new THREE.CanvasTexture(signCanvas);
+    const height = width * (signCanvas.height / signCanvas.width);
+    const tex = new THREE.CanvasTexture(fit(signCanvas));
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
-    const height = width * (signCanvas.height / signCanvas.width);
     return solidSign(new THREE.Mesh(
         new THREE.PlaneGeometry(width, height),
         new THREE.MeshStandardMaterial({
@@ -865,7 +867,7 @@ function addHarbor() {
     put(LM.farSkyline(260, 20, 520), 650, 330);
     put(LM.farSkyline(285, 12, 420), 670, 860);
 
-    sculptures.then(({ liberty }) => {
+    Promise.all([sculptures, worldBuilt]).then(([{ liberty }]) => {
         const statue = put(LM.libertyStatue(liberty), 128, 0);
         statue.scale.setScalar(0.92);
         statue.position.y = 30 * 0.92;
@@ -878,7 +880,7 @@ function addKangarooMob(t) {
         [t - 0.014, 1, 8.8, 1.2], [t - 0.0125, 1, 10.6, 0.3], [t - 0.006, 1, 10.4, 2.0], [t + 0.004, -1, 8.9, 0.8],
         [t + 0.0052, -1, 10.8, 2.4], [t + 0.012, 1, 9.3, 0.6], [t + 0.02, -1, 10.6, 1.4]
     ];
-    sculptures.then(({ kangaroo }) => {
+    Promise.all([sculptures, worldBuilt]).then(([{ kangaroo }]) => {
         const geometry = LM.kangarooGeometry(kangaroo);
         const fur = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, emissive: 0x3a2618, emissiveIntensity: 0.6 });
         spots.forEach(([at, side, offset, turn], i) => {
@@ -976,7 +978,7 @@ function australiaFlag() {
     paintStar(g, 430, 118, 14, 7);
     paintStar(g, 368, 188, 17, 7);
     paintStar(g, 408, 152, 8, 5);
-    const tex = new THREE.CanvasTexture(c);
+    const tex = new THREE.CanvasTexture(fit(c));
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
     return tex;
@@ -1022,7 +1024,7 @@ function gumBark() {
         g.bezierCurveTo(x + 6, 140, x - 8, 320, x + 3, 512);
         g.stroke();
     }
-    gumBarkTex = new THREE.CanvasTexture(c);
+    gumBarkTex = new THREE.CanvasTexture(fit(c));
     gumBarkTex.colorSpace = THREE.SRGBColorSpace;
     gumBarkTex.wrapS = THREE.RepeatWrapping;
     gumBarkTex.wrapT = THREE.RepeatWrapping;
@@ -1064,7 +1066,7 @@ function gumLeafMap() {
         g.lineTo(42 + t * 6, y + 16);
         g.stroke();
     }
-    gumLeafTex = new THREE.CanvasTexture(c);
+    gumLeafTex = new THREE.CanvasTexture(fit(c));
     gumLeafTex.colorSpace = THREE.SRGBColorSpace;
     gumLeafTex.anisotropy = 8;
     return gumLeafTex;
@@ -1258,7 +1260,13 @@ const storySigns = {}; // the sign that carries each story's plus
 // Landscapes too big for the merged scenery. Each rises over the horizon as its city nears and sinks after.
 const horizons = [];
 
-function buildWorld() {
+// Building pauses here and there so the browser can clean up after each part. Without
+// that, a phone runs out of memory and closes the page.
+const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
+let worldDone;
+const worldBuilt = new Promise((resolve) => { worldDone = resolve; });
+
+async function buildWorld() {
     const soil = document.createElement('canvas');
     soil.width = soil.height = 256;
     const sg = soil.getContext('2d');
@@ -1309,18 +1317,24 @@ function buildWorld() {
     addCzechStop(CZECH_BACK, 1);
     addLandmark(Stops.guideSign([['West', '1'], ['Austin', '102']], 'EXIT 353'), tOf.hodges + 0.013, 1, 9.6, 1.35);
     addLandmark(Stops.guideSign([['West', '1'], ['Dallas', '78']], 'EXIT 353'), tOf.amd + 0.012, 1, 9.6, 1.35);
+    await pause();
     addBlock(tOf['dallas-1'], dallas);
     addLandmark(LM.reunionTower(), tOf['dallas-1'], 1, 15);
+    await pause();
     addBlock(tOf['austin-1'], austin);
     addLandmark(LM.texasCapitol(), tOf['austin-1'] + 0.014, 1, 36, 1.2);
     addLandmark(LM.utTower(), tOf['ut-1'] + 0.004, 1, 27, 0.9);
+    await pause();
     addBlock(tOf['ut-2'], austin);
     addBlock(tOf['dallas-2'], dallas);
     addLandmark(LM.reunionTower(), tOf['dallas-2'] - 0.02, -1, 15);
+    await pause();
     addLandmark(iceHouse(logos.katy), tOf.allegro, -1, 10.6);
+    await pause();
     addBlock(tOf.denver, denver);
     addMountains(tOf.denver);
     addLandmark(LM.brewery(), tOf.denver - 0.032, -1, 18, 0.35);
+    await pause();
     addLandmark(LM.cashRegister(), tOf.denver + 0.006, 1, 19, 0.2);
     addLandmark(Stops.ponPon(), tOf.denver - 0.017, 1, 13.5, 0.75);
     for (const [shift, side, seed] of [[-0.003, 1, 1], [-0.003, -1, 2], [-0.017, 1, 3], [-0.017, -1, 4], [0.026, 1, 5]]) {
@@ -1329,29 +1343,39 @@ function buildWorld() {
     addLandmark(LM.steepleChurch(), tOf.charleston + 0.013, 1, 16, 0.85);
     addLandmark(LM.steepleChurch(), tOf.charleston + 0.025, -1, 17, 0.7, 0.85);
     addLandmark(commodore(), COMMODORE, -1, 14, 0.3);
+    await pause();
     addPalmettoRow(tOf.charleston - 0.044, 0.0065, 5);
+    await pause();
     addPittStreet();
     addLandmark(Stops.cloakRoom(), tOf['austin-2'] - 0.002, -1, 16.5, 0.75);
+    await pause();
     addBlock(tOf['austin-2'], austin);
     addLandmark(LM.texasCapitol(), tOf['austin-2'] - 0.012, -1, 40, 1.2);
     addLandmark(LM.frostTower(), tOf['austin-owl'], 1, 19, 0.45);
     addLandmark(LM.sailTower(), tOf['austin-sail'], -1, 19, 0.75);
     addLandmark(LM.jengaTower(), tOf['austin-jenga'], 1, 18, 0.25);
+    await pause();
     fillCity('austin-2', 'austin-owl', 0.0055, 1.6, 1.5);
     fillCity('austin-owl', 'cake', 0.0055, 1.5, 1.3);
     fillCity('cake', 'austin-sail', 0.0055, 1.3, 1.5);
+    await pause();
     fillCity('austin-sail', 'imo', 0.0055, 1.5, 1.3);
     fillCity('imo', 'austin-jenga', 0.0055, 1.3, 1.5);
     fillCity('austin-jenga', 'austin-out', 0.0055, 1.5, 0.8);
+    await pause();
     addNewYork(tOf.newyork);
+    await pause();
     addHarbor();
+    await pause();
     const downtowns = [['smu', 'hodges'], ['austin-1', 'ut-1'], ['ut-2', 'amd'], ['allegro', tOf.allegro + 0.021]];
     for (const [a, b] of downtowns) fillCity(a, b, 0.0048, 0.6, 0.3);
+    await pause();
     addTrees(tOf['austin-1'] - 0.01, tOf['ut-1'] + 0.01, 0.0075, 5);
     addTrees(tOf['dallas-1'] - 0.012, tOf.hodges, 0.009, 9);
     addTrees(tOf['austin-2'] + 0.004, tOf['austin-out'], 0.0085, 23);
     addTrees(tOf.newyork - 0.075, tOf.newyork + 0.03, 0.0065, 40);
 
+    await pause();
     for (const [label, key] of [['DALLAS', 'dallas-1'], ['AUSTIN', 'austin-1'], ['DALLAS', 'dallas-2'], ['DENVER', 'denver'], ['CHARLESTON', 'charleston'], ['AUSTIN', 'austin-2'], ['NEW YORK', 'newyork']]) {
         storySigns[key] = addSign(label, cityLimit[key] ?? tOf[key], 8.4, label.length > 8 ? 12 : 9, '#f4efe6');
     }
@@ -1359,6 +1383,7 @@ function buildWorld() {
     addKangarooMob(tOf.anu);
     addUluru(tOf.anu);
 
+    await pause();
     fillShoulders('allegro', 'denver', 0.014, 0.7, 2.8);
     fillShoulders('ghx', 'charleston', 0.016, 0.7, 3.4);
     fillShoulders('austin-out', 'newyork', 0.016, 0.8, 5.2);
@@ -1397,7 +1422,7 @@ function materialKey(material) {
 // Detailed places far down a straight road, left out until the car gets there: { object, from }.
 const lateScenery = [];
 
-function mergeScenery() {
+async function mergeScenery() {
     const chunk = 250;
     const batches = new Map();
     const center = new THREE.Vector3();
@@ -1427,32 +1452,15 @@ function mergeScenery() {
         batches.get(key).items.push({ mesh, uv });
     });
 
+    let baked = 0;
     for (const { material, maps, from, items } of batches.values()) {
         if (items.length < 2) {
             if (from) lateScenery.push({ object: items[0].mesh, from });
             continue;
         }
-        const geometries = items.map(({ mesh, uv }) => {
-            const geo = mesh.geometry.clone();
-            geo.morphAttributes = {};
-            geo.clearGroups();
-            for (const name of Object.keys(geo.attributes)) {
-                if (!['position', 'normal', 'uv', 'color'].includes(name)) geo.deleteAttribute(name);
-            }
-            const count = geo.attributes.position.count;
-            if (!geo.attributes.normal) geo.computeVertexNormals();
-            if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
-            if (!geo.index) geo.setIndex(Array.from({ length: count }, (_, i) => i));
-            if (uv) geo.attributes.uv.applyMatrix3(uv);
-            geo.applyMatrix4(mesh.matrixWorld);
-            if (mesh.matrixWorld.determinant() < 0) {
-                const index = geo.index.array;
-                for (let i = 0; i < index.length; i += 3) [index[i], index[i + 1]] = [index[i + 1], index[i]];
-            }
-            return geo;
+        const merged = pack(items.map(({ mesh, uv }) => ({ geo: mesh.geometry, matrix: mesh.matrixWorld, uvMatrix: uv })), {
+            uv: maps.length > 0, color: Boolean(items[0].mesh.geometry.attributes.color)
         });
-        const merged = mergeGeometries(geometries);
-        if (!merged) continue;
         const shared = material.clone();
         shared.onBeforeCompile = material.onBeforeCompile; // clone() leaves this behind
         for (const key of maps) {
@@ -1467,11 +1475,13 @@ function mergeScenery() {
         scene.add(batch);
         if (from) lateScenery.push({ object: batch, from });
         for (const { mesh } of items) mesh.removeFromParent();
+        items.length = 0; // let the originals go before baking the next batch
+        if (++baked % 12 === 0) await pause();
     }
 }
 
-buildWorld();
-mergeScenery();
+await buildWorld();
+await mergeScenery();
 const car = buildCar(carEnv);
 scene.add(car);
 const carShadow = car.userData.shadow;
@@ -1560,7 +1570,9 @@ function measureCard() {
 }
 resize();
 window.addEventListener('resize', resize);
-canvas.addEventListener('webglcontextrestored', () => { needsRender = true; });
+// A phone can take the graphics back while the page is in the background. The page no
+// longer holds its own copy of the scenery, so start over from the same scroll position.
+canvas.addEventListener('webglcontextrestored', () => window.location.reload());
 
 function maxScroll() {
     return Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
@@ -2320,17 +2332,22 @@ function adaptQuality(frameMs) {
 }
 
 // Build every shader and upload every texture now, so nothing stalls mid-drive.
-function warmUp(root) {
+async function warmUp(root) {
     const target = renderer.getRenderTarget();
     renderer.setRenderTarget(composer.renderTarget1);
     renderer.compile(root, camera, scene);
     renderer.setRenderTarget(target);
+    const pictures = new Set();
     root.traverse((o) => {
         if (!o.material) return;
-        for (const value of Object.values(o.material)) if (value?.isTexture && value.image) renderer.initTexture(value);
+        for (const value of Object.values(o.material)) if (value?.isTexture && value.image) pictures.add(value);
     });
+    pictures.delete(car.userData.plate.map); // redrawn as the years pass
+    await sendPictures(pictures, renderer, pause);
+    releaseShapes(root);
 }
-warmUp(scene);
+await warmUp(scene);
+worldDone();
 
 // Scrolling faster covers more road per flick, not just the same road sooner. That
 // lets the car run ahead of the scrollbar, so once scrolling stops the page is
@@ -2426,6 +2443,7 @@ function tick(now) {
         if (moving && wasMoving) adaptQuality(frameMs);
         if (!document.body.classList.contains('ready')) {
             document.body.classList.add('ready');
+            setTimeout(() => { try { sessionStorage.removeItem('drive-loading'); } catch { /* storage is off */ } }, 4000);
             if (driveT < ROUTE_START + 0.002) {
                 hintEl.textContent = `Scroll to drive, ${window.matchMedia('(pointer: coarse)').matches ? 'swipe' : 'drag'} to look\u00a0around`;
                 hintEl.classList.add('on');

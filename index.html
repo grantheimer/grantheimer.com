@@ -421,6 +421,14 @@
         document.getElementById('loader').addEventListener('transitionend', function (e) {
             if (e.target === this) this.remove();
         });
+        // A phone short on memory closes the page mid-load, then tries it again. If the last
+        // try never finished, offer the About page instead of crashing a second time.
+        try {
+            window.driveCrashed = sessionStorage.getItem('drive-loading') === '1';
+            if (window.driveCrashed) sessionStorage.removeItem('drive-loading');
+            else sessionStorage.setItem('drive-loading', '1');
+            window.addEventListener('pagehide', function () { sessionStorage.removeItem('drive-loading'); });
+        } catch (e) { /* storage is off: just load */ }
         window.addEventListener('error', function () {
             if (!document.body.classList.contains('ready')) window.driveFailed();
         });
@@ -433,6 +441,6 @@
         }
     }
     </script>
-    <script type="module" src="./drive.js?v=123" onerror="driveFailed()"></script>
+    <script type="module" src="./drive.js?v=124" onerror="driveFailed()"></script>
 </body>
 </html>

@@ -1,6 +1,7 @@
 // The Rockies above Denver, with night skiing, and Uluru.
 import * as THREE from 'three';
-import { Kit, rand } from './drive-landmarks.js?v=4';
+import { Kit, rand } from './drive-landmarks.js?v=5';
+import { sheet } from './drive-pack.js?v=1';
 
 const PI = Math.PI;
 const smooth = THREE.MathUtils.smoothstep;
@@ -71,10 +72,7 @@ export function frontRange() {
         const ends = 1 - smooth(Math.abs(x), W - 160, W);
         return ends * (rise * (18 + peaks * (62 + 125 * crest)) + smooth(-z, 0, 40) * 9 * noise(x * 0.04, z * 0.04)) - 0.5;
     };
-    const canvas = document.createElement('canvas');
-    canvas.width = 2048;
-    canvas.height = 512;
-    const g = canvas.getContext('2d');
+    const [canvas, g] = sheet(2048, 512);
     const at = (x, z) => [(x + W) / (2 * W) * 2048, (1 + z / D) * 512];
     g.fillStyle = '#000';
     g.fillRect(0, 0, 2048, 512);
@@ -167,10 +165,7 @@ export function rockies({ origin, heading, side, path }) {
             return points;
         });
         // Mask in (along, distance): red marks groomed snow, green is lamplight.
-        const canvas = document.createElement('canvas');
-        canvas.width = 1024;
-        canvas.height = 640;
-        const g = canvas.getContext('2d');
+        const [canvas, g] = sheet(1024, 640);
         const px = (a) => (a - A0) / (A1 - A0) * 1024;
         const py = (d) => (1 - (d - D0) / (D1 - D0)) * 640;
         g.fillStyle = '#000';

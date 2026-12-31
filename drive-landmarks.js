@@ -1,6 +1,6 @@
 // Buildings and landmarks for the drive. Local axes: the front faces +z, y is up, meters.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Leaves, pack, sheet } from './drive-pack.js?v=1';
 
 const PI = Math.PI;
 
@@ -10,10 +10,8 @@ export function rand(n) {
 }
 
 function canvasTexture(w, h, draw, repeat = false) {
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    draw(c.getContext('2d'), w, h);
+    const [c, g] = sheet(w, h);
+    draw(g, w, h);
     const map = new THREE.CanvasTexture(c);
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = 8;
@@ -69,11 +67,8 @@ function drawInterior(g, e, x, y, w, h, seed, style) {
 
 function makeFacade(style) {
     const size = 1024;
-    const c = document.createElement('canvas');
-    const m = document.createElement('canvas');
-    c.width = c.height = m.width = m.height = size;
-    const g = c.getContext('2d');
-    const e = m.getContext('2d');
+    const [c, g] = sheet(size);
+    const [m, e] = sheet(size);
     e.fillStyle = '#000';
     e.fillRect(0, 0, size, size);
     const bw = size / 8;
@@ -232,16 +227,10 @@ export class Kit {
     }
 
     add(material, color, geo, power = 1) {
-        if (geo.index) geo = geo.toNonIndexed();
-        const count = geo.attributes.position.count;
         tint.set(color).multiplyScalar(power);
-        const colors = new Float32Array(count * 3);
-        for (let i = 0; i < count; i++) colors.set([tint.r, tint.g, tint.b], i * 3);
-        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-        if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
         geo.applyMatrix4(this.origin);
         if (!this.parts.has(material)) this.parts.set(material, []);
-        this.parts.get(material).push(geo);
+        this.parts.get(material).push({ geo, tint: tint.toArray() });
         return geo;
     }
 
@@ -316,7 +305,10 @@ export class Kit {
     build() {
         const group = new THREE.Group();
         const mats = materials();
-        for (const [key, geos] of this.parts) group.add(new THREE.Mesh(mergeGeometries(geos), mats[key]));
+        for (const [key, items] of this.parts) {
+            group.add(new THREE.Mesh(pack(items, { uv: Boolean(mats[key].map), color: true }), mats[key]));
+        }
+        this.parts.clear();
         for (const o of this.extra) group.add(o);
         return group;
     }
@@ -1407,7 +1399,8 @@ export function barPisellino() {
     wall(-bx, bz, -half - dirX * mid, dirZ * mid, 0, shopH);
     k.prism('matte', 0x2a2624, [[-half, 0], [half, 0], [bx, -bz], [-bx, -bz]], 0.1, 0, 0, 0);
     const roof = k.parts.get('matte').pop();
-    k.parts.get('matte').push(roof.rotateX(-PI / 2).translate(0, top - 0.3, 0));
+    roof.geo.rotateX(-PI / 2).translate(0, top - 0.3, 0);
+    k.parts.get('matte').push(roof);
 
     // Tall green sash windows with stone sills; one on the cut corner, bays down each flank.
     const sash = (w, h, panes, seed) => {
@@ -1845,7 +1838,16 @@ export function barPisellino() {
     return k.build();
 }
 
+const trees = new Map();
+
+// Eleven different trees, reused along the whole route.
 export function streetTree(seed) {
+    const kind = seed % 11;
+    if (!trees.has(kind)) trees.set(kind, growTree(kind));
+    return trees.get(kind).clone();
+}
+
+function growTree(seed) {
     const k = new Kit(seed);
     k.cyl('matte', 0x3a2c22, 0.16, 0.1, 2.6, 0, 0, 0, 8);
     for (let i = 0; i < 6; i++) {
@@ -1853,16 +1855,16 @@ export function streetTree(seed) {
         k.rod('matte', 0x3a2c22, [0, 2 + i * 0.12, 0], [Math.cos(a) * 1.2, 3.6 + rand(i + seed) * 0.8, Math.sin(a) * 1.2], 0.05, 1, 4);
     }
     // Clumps of leaf cards make an airy crown.
-    const leaves = [];
+    const leaves = new Leaves();
     for (let i = 0; i < 620; i++) {
         const a = rand(seed + i * 3) * PI * 2;
         const v = rand(seed + i * 5) * 2 - 1;
         const r = 1.75 * Math.cbrt(rand(seed + i * 7) * 0.8 + 0.2);
         const s = 0.09 + rand(seed + i) * 0.09;
-        const geo = new THREE.PlaneGeometry(s * 1.7, s).rotateX(rand(i * 11) * 6).rotateY(rand(i * 13) * 6);
-        leaves.push(geo.translate(Math.cos(a) * r * Math.sqrt(1 - v * v), 4.1 + v * r * 0.8, Math.sin(a) * r * Math.sqrt(1 - v * v)));
+        const out = r * Math.sqrt(1 - v * v);
+        leaves.add(s * 1.7, s, rand(i * 11) * 6, rand(i * 13) * 6, Math.cos(a) * out, 4.1 + v * r * 0.8, Math.sin(a) * out);
     }
-    k.add('cloth', [0x3e5a2c, 0x4a6230, 0x6a5a24][Math.floor(rand(seed) * 3)], mergeGeometries(leaves));
+    k.add('cloth', [0x3e5a2c, 0x4a6230, 0x6a5a24][Math.floor(rand(seed) * 3)], leaves.geometry());
     return k.build();
 }
 

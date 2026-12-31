@@ -34,6 +34,7 @@ The site has three views:
 - `drive-hudson.js` — the end of the road, facing west from the West Village: river walk and West Side Highway running straight north and south, Little Island, the Whitney, the Freedom Tower downtown, New Jersey; also `shadeTree()`
 - `drive-locals.js` — the Katy Trail Ice House (Dallas) and the Commodore (Charleston), whose mirror ball runs on `discoTime`
 - `drive-boat.js` — the party boat by the Statue of Liberty
+- `drive-pack.js` — keeps memory small enough for phones: compact merged shapes, leaf cards, half-size pictures on touch screens, freeing copies once uploaded
 - `drive-stories.js` — the text on each stop's card. It started as a copy of `timelineData`, so a changed fact needs editing in both
 - `vendor/three-0.170.0/` — three.js, unmodified, from the npm package; loaded through the import map in `index.html`
 - `logos/` — sign logos from each organization's site or Wikipedia. Listed in `LOGOS` in `drive.js`; a missing file falls back to lettering
@@ -60,6 +61,7 @@ Dragging sideways (or a sideways trackpad swipe, or the arrow keys) turns the vi
 - Bump the `?v=` number on `drive.js` in `index.html` when `drive.js` changes. The other modules and the `.bin` file have their own `?v=` where they are imported; `drive-landmarks.js` is imported in seven places (`drive.js` and `drive-terrain.js`, `-stops`, `-grove`, `-boat`, `-hudson`, `-locals`) that must match; `drive-stops.js` and `drive-hudson.js` are also imported by `drive-locals.js`.
 - The road is nearly straight, so distant scenery is in view from far away. Set `userData.from` on a heavy group and `mergeScenery()` leaves it out until the car passes that `t` (`lateScenery`).
 - Crowds seen only from the road use `crowd()` in `drive-locals.js`, not the detailed `guests()`.
+- Phones close a page that uses too much memory (the drive once peaked at 2.5 GB in Safari's engine and would not open on an iPhone). Draw canvases through `sheet()` or `fit()`, build leaves with `Leaves`, merge with `pack()`, and keep the `await pause()` calls in `buildWorld()`. Shapes and canvases are emptied after upload, so nothing may read them later. Watch the peak while loading, not only the final size.
 - `warmUp()` compiles shaders and uploads textures before the first frame. Keep it, or the drive stutters as new things come into view.
 - The `#loader` in `index.html` animates only `transform` and `opacity`, so it keeps moving while the main thread builds the world.
 

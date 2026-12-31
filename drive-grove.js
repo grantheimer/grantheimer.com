@@ -1,15 +1,13 @@
 // Grove Street, New York: the corner building from the sitcom, brick townhouses,
 // big autumn trees and parked cars.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Kit, guests, picture, rand } from './drive-landmarks.js?v=4';
+import { Kit, guests, picture, rand } from './drive-landmarks.js?v=5';
+import { Leaves, sheet } from './drive-pack.js?v=1';
 
 const PI = Math.PI;
 
 function brickwork(base, spread, mortar, banded = false) {
-    const c = document.createElement('canvas');
-    c.width = c.height = 512;
-    const g = c.getContext('2d');
+    const [c, g] = sheet(512);
     g.fillStyle = mortar;
     g.fillRect(0, 0, 512, 512);
     for (let y = 0; y < 32; y++) for (let x = -1; x < 9; x++) {
@@ -387,15 +385,15 @@ export function groveTree(seed) {
     const bark = 0x2e231c;
     const lean = (rand(seed) - 0.5) * 0.5;
     k.cyl('matte', bark, 0.27, 0.17, 3.3, 0, 0, 0, 9);
-    const leaves = [[], [], []];
+    const leaves = [new Leaves(), new Leaves(), new Leaves()];
     const clump = (cx, cy, cz, r, n, id) => {
         for (let i = 0; i < n; i++) {
             const a = rand(id + i * 3.1) * PI * 2;
             const v = rand(id + i * 5.3) * 2 - 1;
             const d = r * Math.cbrt(rand(id + i * 7.7) * 0.85 + 0.15);
             const s = 0.075 + rand(id + i * 1.7) * 0.08;
-            const geo = new THREE.PlaneGeometry(s * 1.6, s).rotateX(rand(i * 11 + id) * 6).rotateY(rand(i * 13 + id) * 6);
-            leaves[Math.floor(rand(id + i * 9.1) ** 1.6 * 3)].push(geo.translate(cx + Math.cos(a) * d * Math.sqrt(1 - v * v), cy + v * d * 0.62, cz + Math.sin(a) * d * Math.sqrt(1 - v * v)));
+            const out = d * Math.sqrt(1 - v * v);
+            leaves[Math.floor(rand(id + i * 9.1) ** 1.6 * 3)].add(s * 1.6, s, rand(i * 11 + id) * 6, rand(i * 13 + id) * 6, cx + Math.cos(a) * out, cy + v * d * 0.62, cz + Math.sin(a) * out);
         }
     };
     for (let i = 0; i < 7; i++) {
@@ -409,15 +407,15 @@ export function groveTree(seed) {
     }
     clump(lean, 7.7, 0, 1.75, 380, seed * 11);
     const tones = [[0xb8862a, 0x8a8a34, 0xc86a22], [0x7a8a34, 0xb09030, 0x5a7430], [0xc89a30, 0xb8702a, 0x8a8a34]][seed % 3];
-    leaves.forEach((list, i) => { if (list.length) k.add('leaf', tones[i], mergeGeometries(list)); });
-    const fallen = [];
+    leaves.forEach((list, i) => { if (!list.empty) k.add('leaf', tones[i], list.geometry()); });
+    const fallen = new Leaves();
     for (let i = 0; i < 90; i++) {
         const s = 0.1 + rand(i) * 0.08;
         const r = 0.5 + rand(seed + i * 5) * 3;
         const a = rand(seed + i * 3) * 6.3;
-        fallen.push(new THREE.PlaneGeometry(s * 1.4, s).rotateX(-PI / 2).rotateY(rand(i * 7) * 6).translate(Math.cos(a) * r, 0.055, Math.sin(a) * r));
+        fallen.add(s * 1.4, s, -PI / 2, rand(i * 7) * 6, Math.cos(a) * r, 0.055, Math.sin(a) * r);
     }
-    k.add('leaf', tones[0], mergeGeometries(fallen));
+    k.add('leaf', tones[0], fallen.geometry());
     // Iron tree guard
     for (let i = 0; i < 16; i++) {
         const e = [-0.75, -0.25, 0.25, 0.75][i % 4];
@@ -441,7 +439,7 @@ export function parkedCar(seed) {
         const shape = new THREE.Shape();
         shape.moveTo(...points[0]);
         shape.splineThru(points.slice(1).map((p) => new THREE.Vector2(...p)));
-        return new THREE.ExtrudeGeometry(shape, { depth: half * 2 - bevel * 2, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 4, curveSegments: 24 })
+        return new THREE.ExtrudeGeometry(shape, { depth: half * 2 - bevel * 2, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 3, curveSegments: 6 })
             .translate(0, 0, -half + bevel).rotateY(-PI / 2);
     };
     const tail = suv ? 0.98 : 0.92;
