@@ -26,6 +26,22 @@
             height: 100%;
         }
 
+        /* Up and down scrolls, which drives. Sideways is left to drive.js, which looks around. */
+        html, body, #driveScroll {
+            touch-action: pan-y pinch-zoom;
+            overscroll-behavior-x: none;
+        }
+
+        #driveScroll {
+            cursor: grab;
+        }
+
+        .looking, .looking * {
+            cursor: grabbing !important;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
         #driveCanvas {
             position: fixed;
             inset: 0;
@@ -462,6 +478,6 @@
         }
     }
     </script>
-    <script type="module" src="./drive.js?v=119" onerror="driveFailed()"></script>
+    <script type="module" src="./drive.js?v=120" onerror="driveFailed()"></script>
 </body>
 </html>
