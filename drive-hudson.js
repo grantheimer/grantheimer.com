@@ -3,7 +3,8 @@
 // Local axes: x is right, -z is out over the water, the road ends at the origin.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Kit, cityBuilding, guests, oneWorldTrade, picture, rand } from './drive-landmarks.js?v=4';
+import { Kit, cityBuilding, guests, oneWorldTrade, picture, rand } from './drive-landmarks.js?v=5';
+import { Leaves } from './drive-pack.js?v=1';
 
 const PI = Math.PI;
 
@@ -12,7 +13,7 @@ const shapes = new Map();
 export function shadeTree(k, seed, tone, { clear = 3, reach = 3.2, leaves = 110, bark = 0x3a2c22, card = 1 } = {}) {
     const id = [seed, clear, reach, leaves, card].join();
     if (!shapes.has(id)) {
-        const cards = [];
+        const cards = new Leaves();
         const limbs = [];
         const limb = (a, b, r0, r1) => {
             const from = new THREE.Vector3(...a);
@@ -26,8 +27,8 @@ export function shadeTree(k, seed, tone, { clear = 3, reach = 3.2, leaves = 110,
                 const v = rand(salt + i * 5.3) * 2 - 1;
                 const d = r * Math.cbrt(rand(salt + i * 7.7) * 0.85 + 0.15);
                 const s = (0.13 + rand(salt + i * 1.7) * 0.13) * card;
-                cards.push(new THREE.PlaneGeometry(s * 1.7, s).rotateX(rand(i * 11 + salt) * 6).rotateY(rand(i * 13 + salt) * 6)
-                    .translate(cx + Math.cos(a) * d * Math.sqrt(1 - v * v), cy + v * d * 0.6, cz + Math.sin(a) * d * Math.sqrt(1 - v * v)));
+                const out = d * Math.sqrt(1 - v * v);
+                cards.add(s * 1.7, s, rand(i * 11 + salt) * 6, rand(i * 13 + salt) * 6, cx + Math.cos(a) * out, cy + v * d * 0.6, cz + Math.sin(a) * out);
             }
         };
         limb([0, 0, 0], [0.12, clear, 0], 0.26, 0.19);
@@ -41,7 +42,7 @@ export function shadeTree(k, seed, tone, { clear = 3, reach = 3.2, leaves = 110,
             clump(...tip, reach * 0.5, leaves, seed * 7 + i * 31);
         }
         clump(0, clear + 3.6, 0, reach * 0.6, Math.round(leaves * 1.5), seed * 11);
-        shapes.set(id, { limbs: mergeGeometries(limbs), cards: mergeGeometries(cards) });
+        shapes.set(id, { limbs: mergeGeometries(limbs), cards: cards.geometry() });
     }
     const shape = shapes.get(id);
     k.add('leaf', bark, shape.limbs.clone());

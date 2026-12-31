@@ -275,7 +275,7 @@ function createPlate() {
         g.fillText(String(year), 256, 156);
         map.needsUpdate = true;
     }
-    return { mesh, set };
+    return { mesh, set, map };
 }
 
 export function buildCar(env) {

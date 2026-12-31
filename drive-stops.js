@@ -1,7 +1,8 @@
 // Particular places along the way: the Czech Stop, Pon Pon, the Cloak Room, and the
 // Charleston marsh with its golf cart. Fronts face +z, meters.
 import * as THREE from 'three';
-import { Kit, archWindow, guests, picture, portico, rand } from './drive-landmarks.js?v=4';
+import { Kit, archWindow, guests, picture, portico, rand } from './drive-landmarks.js?v=5';
+import { sheet } from './drive-pack.js?v=1';
 
 const PI = Math.PI;
 const lerp = THREE.MathUtils.lerp;
@@ -11,9 +12,7 @@ const bricks = new Map();
 
 function brickMaterial(name, base, spread, mortar) {
     if (bricks.has(name)) return bricks.get(name);
-    const c = document.createElement('canvas');
-    c.width = c.height = 512;
-    const g = c.getContext('2d');
+    const [c, g] = sheet(512);
     g.fillStyle = mortar;
     g.fillRect(0, 0, 512, 512);
     for (let y = 0; y < 32; y++) for (let x = -1; x < 9; x++) {
