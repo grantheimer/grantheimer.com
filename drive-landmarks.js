@@ -207,6 +207,10 @@ function materials() {
     shared.patio.onBeforeCompile = (shader) => {
         shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= vColor;');
     };
+    // Leaves and awnings: seen from both sides, faintly lit by the street.
+    shared.leaf = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, emissive: 0xffc890, emissiveIntensity: 0.2, side: THREE.DoubleSide });
+    shared.leaf.onBeforeCompile = shared.patio.onBeforeCompile;
+    shared.paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.45 });
     for (const style of Object.keys(STYLES)) shared[style] = makeFacade(style);
     // Curved and slanted glass walls.
     shared.glassy = shared.glass.clone();
@@ -827,21 +831,126 @@ export function officeTower(seed, w, h, d, style, glowColor) {
 // Every startup begins here.
 export function garage() {
     const k = new Kit(71);
-    k.box('matte', 0x7a5a48, 9, 3.6, 7);
-    k.prism('matte', 0x7a5a48, [[-4.5, 0], [4.5, 0], [0, 2.4]], 7, 0, 3.6, -3.5);
+    const clay = 0x7a5a48;
+    // The house, with the garage open: a lit room 2.6 m deep, from x = -3.6 to 1.6.
+    k.box('matte', clay, 9, 3.6, 4.4, 0, 0, -1.3);
+    k.box('matte', clay, 0.9, 3.6, 2.6, -4.05, 0, 2.2);
+    k.box('matte', clay, 2.9, 3.6, 2.6, 3.05, 0, 2.2);
+    k.box('matte', clay, 5.2, 0.7, 2.6, -1, 2.9, 2.2);
+    k.prism('matte', clay, [[-4.5, 0], [4.5, 0], [0, 2.4]], 7, 0, 3.6, -3.5);
     for (const s of [-1, 1]) k.box('matte', 0x2c2624, 5.6, 0.16, 7.8, s * 2.35, 4.75, 0, [0, 0, -s * 0.49]);
-    k.box('glow', 0xffc27a, 4.6, 2.6, 0.05, -1.2, 0, 3.5, null, 1.3);
-    k.box('matte', 0xd8d2c8, 4.8, 0.5, 0.3, -1.2, 2.6, 3.5);
-    // Whiteboard, desks, glowing monitors and one founder.
-    k.box('matte', 0xf4f4f4, 1.6, 0.9, 0.05, -2.2, 1.3, 3.56);
-    for (const x of [-2.6, -0.7]) {
-        k.box('matte', 0x3a2a20, 1.3, 0.08, 0.5, x, 0.72, 3.75);
-        k.box('glow', 0x7ad0ff, 0.62, 0.38, 0.04, x, 0.86, 3.8, null, 2.4);
-        k.box('matte', 0x3a2a20, 0.06, 0.72, 0.4, x - 0.55, 0, 3.75);
-        k.box('matte', 0x3a2a20, 0.06, 0.72, 0.4, x + 0.55, 0, 3.75);
-    }
-    k.cyl('matte', 0x14100e, 0.2, 0.16, 1.1, 0.6, 0.2, 3.8, 10);
-    k.ball('matte', 0x14100e, 0.14, 0.6, 1.5, 3.8);
+    for (const [w, h, x, y] of [[5.5, 0.18, -1, 2.86], [0.16, 2.9, -3.62, 0], [0.16, 2.9, 1.62, 0]]) k.box('matte', 0xd8d2c8, w, h, 0.14, x, y, 3.5);
+    k.box('patio', 0xd8d2c8, 5, 0.1, 1.2, -1, 2.74, 2.6); // the door, rolled up
+    k.box('patio', 0x8a8278, 5.2, 0.03, 3.2, -1, 0, 2.5);
+    const plaster = [[5.2, -1, 0.93, 0], [2.6, -3.58, 2.2, PI / 2], [2.6, 1.58, 2.2, -PI / 2]];
+    for (const [w, x, z, ry] of plaster) k.at(x, 0, z, ry, () => k.box('glow', 0xd8a878, w, 2.9, 0.02, 0, 0, 0, null, 0.26));
+    k.box('glow', 0xfff0d0, 1.9, 0.05, 0.14, -1, 2.68, 1.7, null, 3);
+
+    // The plan so far.
+    k.mesh(new THREE.PlaneGeometry(1.75, 1.05).translate(0.5, 1.95, 0.98), picture(700, 420, (g) => {
+        g.fillStyle = '#f6f6f2';
+        g.fillRect(0, 0, 700, 420);
+        g.strokeStyle = '#9a9a96';
+        g.lineWidth = 12;
+        g.strokeRect(0, 0, 700, 420);
+        g.lineWidth = 7;
+        g.strokeStyle = '#2a4a8a';
+        g.strokeRect(50, 60, 130, 74);
+        g.strokeRect(250, 60, 130, 74);
+        g.strokeRect(150, 210, 130, 74);
+        g.beginPath();
+        g.moveTo(180, 97);
+        g.lineTo(250, 97);
+        g.moveTo(115, 134);
+        g.lineTo(190, 210);
+        g.moveTo(315, 134);
+        g.lineTo(240, 210);
+        g.stroke();
+        g.strokeStyle = '#c03a2a';
+        g.beginPath();
+        g.moveTo(440, 330);
+        g.bezierCurveTo(560, 325, 600, 260, 640, 70);
+        g.stroke();
+        g.strokeStyle = '#2a2a2a';
+        g.beginPath();
+        g.moveTo(430, 60);
+        g.lineTo(430, 345);
+        g.lineTo(660, 345);
+        g.stroke();
+        g.lineWidth = 5;
+        for (const y of [330, 360]) {
+            g.beginPath();
+            g.moveTo(60, y);
+            g.lineTo(300 - (y - 330), y + 4);
+            g.stroke();
+        }
+    }, 0.85));
+    // Shelf of boxes and a bike leaning on the wall.
+    k.box('patio', 0x6a4428, 0.4, 0.05, 1.7, -3.35, 1.75, 2.1);
+    for (let i = 0; i < 4; i++) k.box('patio', [0xa87a4a, 0x3a5a7a, 0xb88a58, 0x8a3a2a][i], 0.32, 0.26 + rand(i) * 0.12, 0.34, -3.35, 1.8, 1.5 + i * 0.41);
+    for (const z of [1.55, 2.6]) k.add('metal', 0x202024, new THREE.TorusGeometry(0.33, 0.025, 6, 24).rotateY(PI / 2).translate(1.4, 0.35, z));
+    for (const [a, b] of [[[0.35, 1.55], [0.75, 1.9]], [[0.75, 1.9], [0.78, 2.45]], [[0.35, 2.6], [0.95, 2.42]], [[0.35, 2.05], [0.78, 2.45]], [[0.35, 2.05], [0.85, 1.85]], [[0.35, 1.55], [0.35, 2.05]]]) k.rod('patio', 0x2a7a6a, [1.4, ...a], [1.4, ...b], 0.022);
+
+    // The founder: laptop in front of him, two big monitors beside it.
+    k.at(-0.35, 0.03, 2.35, -0.95, () => {
+        k.origin.multiply(new THREE.Matrix4().makeScale(1.32, 1.32, 1.32));
+        const { espresso, sitter } = guests(k);
+        k.at(0, 0, 0, 0, () => sitter(5, () => {}, 1, { skin: 0xf2c6a4, hair: 0x552c12, top: 0x3a5f8a, legs: 0x22283a, turn: 0.28 }));
+        // Office chair
+        k.box('patio', 0x202024, 0.46, 0.07, 0.46, 0, 0.42, -0.02);
+        k.box('patio', 0x202024, 0.42, 0.5, 0.06, 0, 0.55, -0.26, [-0.12, 0, 0]);
+        k.cyl('metal', 0x303036, 0.03, 0.03, 0.36, 0, 0.06, 0, 8);
+        for (let i = 0; i < 5; i++) k.rod('metal', 0x303036, [0, 0.09, 0], [Math.cos(i * 1.257) * 0.27, 0.04, Math.sin(i * 1.257) * 0.27], 0.02);
+        // Corner desk
+        const wood = 0x8a5a34;
+        k.box('patio', wood, 1.5, 0.04, 0.66, -0.25, 0.71, 0.68);
+        k.box('patio', wood, 0.62, 0.04, 1.3, -0.95, 0.708, 0.1);
+        for (const [x, z] of [[0.45, 0.95], [0.45, 0.42], [-1.2, 0.95], [-1.2, -0.5], [-0.7, -0.5]]) k.box('metal', 0x2a2a2e, 0.04, 0.71, 0.04, x, 0, z);
+        const editor = (seed) => picture(512, 300, (g) => {
+            g.fillStyle = '#101826';
+            g.fillRect(0, 0, 512, 300);
+            g.fillStyle = '#1c2a40';
+            g.fillRect(0, 0, 90, 300);
+            for (let i = 0; i < 17; i++) {
+                let x = 108 + Math.floor(rand(seed + i) * 3) * 22;
+                for (let j = 0; j < 4; j++) {
+                    const w = 22 + rand(seed + i * 7 + j) * 70;
+                    g.fillStyle = ['#7ad0ff', '#ffb86a', '#a8e6a0', '#e8eef8'][Math.floor(rand(seed + i * 3 + j) * 4)];
+                    g.fillRect(x, 14 + i * 17, w, 8);
+                    x += w + 10;
+                    if (x > 440) break;
+                }
+            }
+        }, 1.25);
+        const chart = picture(512, 300, (g) => {
+            g.fillStyle = '#f2f6fb';
+            g.fillRect(0, 0, 512, 300);
+            g.fillStyle = '#2a5a9a';
+            g.fillRect(0, 0, 512, 34);
+            for (let i = 0; i < 8; i++) {
+                g.fillStyle = i % 2 ? '#7ab0e0' : '#4a86c8';
+                const h = 24 + i * 15 + rand(i) * 30;
+                g.fillRect(40 + i * 36, 270 - h, 24, h);
+            }
+            g.fillStyle = '#c0ccd8';
+            for (let i = 0; i < 7; i++) g.fillRect(360, 66 + i * 30, 120 - rand(i) * 50, 10);
+        }, 1);
+        const monitor = (x, z, ry, screen) => k.at(x, 0.75, z, ry, () => {
+            k.box('patio', 0x18181c, 0.24, 0.015, 0.18);
+            k.box('patio', 0x18181c, 0.04, 0.2, 0.03, 0, 0, -0.03);
+            k.box('patio', 0x18181c, 0.7, 0.42, 0.03, 0, 0.14, 0);
+            k.mesh(new THREE.PlaneGeometry(0.67, 0.385).translate(0, 0.35, 0.018), screen);
+        });
+        monitor(-0.72, 0.72, Math.atan2(0.72, -0.62), editor(3));
+        monitor(-1.02, 0.08, Math.atan2(1, -0.12), chart);
+        // Laptop, open toward him.
+        k.box('metal', 0xb8bcc2, 0.36, 0.016, 0.25, 0, 0.752, 0.56);
+        k.at(0, 0.765, 0.69, PI, () => {
+            k.box('metal', 0xb8bcc2, 0.36, 0.24, 0.012, 0, 0, -0.008, [-0.25, 0, 0]);
+            k.mesh(new THREE.PlaneGeometry(0.33, 0.21).rotateX(-0.25).translate(0, 0.12, 0.006), editor(9));
+        });
+        espresso(0.33, 0.752, 0.55);
+    });
     archWindow(k, 0.9, 1.4, 3, 1, 3.5, 1);
     return k.build();
 }
@@ -852,7 +961,6 @@ export function cafe(seed) {
     k.block('brick', 0xa8745a, 6.6, 3.1, 5.4, 0, 4.4, 0);
     k.box('matte', 0xe6dccb, 7, 0.3, 5.8, 0, 7.5, 0);
     k.box('matte', 0xe6dccb, 6.9, 0.25, 5.7, 0, 4.2, 0);
-    for (let i = 0; i < 8; i++) k.box('cloth', i % 2 ? 0xf4ece0 : 0xe05a7a, 0.82, 0.05, 1.5, -2.9 + i * 0.83, 2.95, 3.3, [0.42, 0, 0]);
     return k.build();
 }
 
@@ -1182,31 +1290,39 @@ export function guests(k) {
     const TOPS = [0xf2ece0, 0x2a4668, 0xb03428, 0x4a6a50, 0x1c1c22, 0xd8a03a, 0x7a4a68, 0xc8b8a0];
     const LEGS = [0x22304a, 0x1c1c20, 0x6a5a48, 0xd8ceb8];
     const pick = (list, n) => list[Math.floor(rand(n) * list.length)];
-    const headOn = (n, x, y, z, turn) => k.at(x, y, z, turn, () => {
-        const skin = pick(SKIN, n + 1);
-        const hair = pick(HAIR, n * 3 + 2);
+    const headOn = (n, x, y, z, turn, look) => k.at(x, y, z, turn, () => {
+        const skin = look?.skin ?? pick(SKIN, n + 1);
+        const hair = look?.hair ?? pick(HAIR, n * 3 + 2);
         k.add('patio', skin, new THREE.SphereGeometry(0.1, 16, 12).scale(0.86, 1.18, 0.98));
         k.ball('patio', skin, 0.018, 0, -0.01, 0.1, 1, 6);
         k.add('patio', hair, new THREE.SphereGeometry(0.113, 16, 10, 0, PI * 2, 0, PI * 0.55).scale(0.9, 1.15, 1.02).rotateX(-0.42).translate(0, 0.012, -0.01));
-        const cut = rand(n * 7);
+        const cut = look ? 0 : rand(n * 7);
+        if (look) { // short sides, a bit of volume on top
+            k.add('patio', hair, new THREE.SphereGeometry(0.08, 16, 10).scale(1, 0.55, 1.12).rotateX(0.18).translate(0.008, 0.088, 0.022));
+            k.add('patio', hair, new THREE.SphereGeometry(0.1, 14, 10).scale(0.9, 1, 0.72).translate(0, 0.005, -0.035)); // back of the head
+            for (const s of [-1, 1]) {
+                k.add('patio', skin, new THREE.SphereGeometry(0.02, 8, 6).scale(0.5, 1.2, 0.8).translate(s * 0.088, -0.005, 0.005));
+                k.box('patio', hair, 0.034, 0.008, 0.01, s * 0.034, 0.032, 0.093);
+            }
+        }
         if (cut > 0.55) { // long hair, or a bun
             k.add('patio', hair, new THREE.SphereGeometry(0.11, 12, 10).scale(0.92, 1.5, 0.6).translate(0, -0.08, -0.07));
         } else if (cut > 0.35) k.ball('patio', hair, 0.055, 0, 0.1, -0.1, 1, 10);
         for (const s of [-1, 1]) k.box('patio', 0x1a120e, 0.022, 0.011, 0.01, s * 0.034, 0.012, 0.092);
-        if (rand(n * 11) > 0.8) for (const s of [-1, 1]) k.add('patio', 0x0c0c0e, new THREE.TorusGeometry(0.026, 0.005, 5, 12).translate(s * 0.035, 0.016, 0.1));
+        if (!look && rand(n * 11) > 0.8) for (const s of [-1, 1]) k.add('patio', 0x0c0c0e, new THREE.TorusGeometry(0.026, 0.005, 5, 12).translate(s * 0.035, 0.016, 0.1));
     });
     // Seated, facing +z toward the table. pose: 0 lifting a glass, 1 elbows in, 2 leaning back.
-    const sitter = (n, drink, fixed) => {
-        const top = pick(TOPS, n);
-        const legs = pick(LEGS, n * 5);
-        const skin = pick(SKIN, n + 1);
+    const sitter = (n, drink, fixed, look) => {
+        const top = look?.top ?? pick(TOPS, n);
+        const legs = look?.legs ?? pick(LEGS, n * 5);
+        const skin = look?.skin ?? pick(SKIN, n + 1);
         const pose = fixed ?? Math.floor(rand(n * 13) * 3);
         const lean = pose === 2 ? -0.05 : 0.09;
         const y = 0.52;
         const chest = 0.98;
         k.add('patio', top, new THREE.CapsuleGeometry(0.135, 0.34, 5, 14).scale(1.22, 1, 0.8).rotateX(lean * 2).translate(0, y + 0.25, lean * 0.5));
         limb(skin, [0, chest, lean], [0, chest + 0.12, lean * 1.2], 0.045, 0.042);
-        headOn(n, 0, chest + 0.24, lean * 1.3 + 0.02, (rand(n * 17) - 0.5) * 0.9);
+        headOn(n, 0, chest + 0.24, lean * 1.3 + 0.02, look ? look.turn : (rand(n * 17) - 0.5) * 0.9, look);
         const crossed = rand(n * 19) > 0.5;
         for (const s of [-1, 1]) {
             const over = crossed && s > 0;

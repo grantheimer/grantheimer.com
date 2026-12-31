@@ -7,10 +7,11 @@ import {
     applySky, createFinish, createLamps, createMoods, createNightEnvironment, createReflection, createSky, createSnow
 } from './drive-look.js?v=3';
 import { buildCar } from './drive-car.js?v=2';
-import * as LM from './drive-landmarks.js?v=2';
-import { frontRange, rockies, uluru } from './drive-terrain.js?v=3';
-import * as Stops from './drive-stops.js?v=2';
-import { stories } from './drive-stories.js?v=1';
+import * as LM from './drive-landmarks.js?v=3';
+import { frontRange, rockies, uluru } from './drive-terrain.js?v=4';
+import * as Stops from './drive-stops.js?v=3';
+import * as Grove from './drive-grove.js?v=1';
+import { stories } from './drive-stories.js?v=2';
 
 const canvas = document.getElementById('driveCanvas');
 const soundBtn = document.getElementById('soundBtn');
@@ -462,6 +463,7 @@ const PITT = tOf.charleston + 0.037;
 const PITT_LENGTH = 116;
 
 // Stretches kept clear so landmarks can be seen coming: [from, to, side].
+const NYC_SIGN = tOf.newyork - 0.053; // just before Bar Pisellino
 const clearings = [
     [tOf['dallas-1'] - 0.006, tOf['dallas-1'] + 0.004, 1],
     [CZECH - 0.02, CZECH + 0.012, -1],
@@ -480,8 +482,8 @@ const clearings = [
     [tOf['austin-jenga'] - 0.012, tOf['austin-jenga'] + 0.007, 1],
     [tOf.newyork - 0.058, tOf.newyork - 0.036, 1],
     [tOf.newyork - 0.05, tOf.newyork - 0.034, -1],
-    [tOf.newyork - 0.026, tOf.newyork - 0.008, 1],
-    [tOf.newyork - 0.032, tOf.newyork + 0.004, -1]
+    [tOf.newyork - 0.026, tOf.newyork + 0.03, 1],
+    [tOf.newyork - 0.032, tOf.newyork + 0.03, -1]
 ];
 
 function isClear(t, sideSign) {
@@ -654,6 +656,28 @@ function addTrees(t0, t1, every, seed) {
             if (rand(seed + i) > 0.25 && isClear(t, side)) addLandmark(LM.streetTree(seed + (i % 6)), t + rand(i) * 0.001, side, 7.9, rand(i) * 6, 0.95 + rand(i * 3) * 0.4);
             i++;
         }
+    }
+}
+
+// Grove Street, the last stretch before the harbor.
+function addGroveStreet(t) {
+    addLandmark(Grove.friendsBuilding(), t + 0.0045, 1, 15.6, 0.16);
+    const row = (at, side, count, seed) => addLandmark(Grove.townhouses(count, seed), at, side, 17.2);
+    row(t + 0.0165, 1, 6, 1);
+    row(t + 0.0165, -1, 8, 2);
+    for (let i = 0; i < 9; i++) for (const side of [1, -1]) {
+        const at = t - 0.0065 + i * 0.0041 + (side > 0 ? 0 : 0.002);
+        if (side > 0 && i > 0 && i < 4) continue; // keep the corner building in view
+        addLandmark(Grove.groveTree(i * 5 + side + 3), at, side, 9.3, rand(i) * 6, 0.95 + rand(i * 3 + side) * 0.2);
+    }
+    addLandmark(Grove.groveTree(77), t + 0.0083, 1, 9.3, 1, 0.8);
+    for (let i = 0; i < 14; i++) for (const side of [1, -1]) {
+        const at = t - 0.003 + i * 0.0021;
+        if (side > 0 && at < t + 0.006) continue; // the cafe's corner
+        const { p, side: across } = frameAt(at);
+        const spot = p.clone().addScaledVector(across, side * 7.25);
+        if (rand(i * 7 + side) < 0.18 || lampHeads.some((l) => Math.hypot(l.x - spot.x, l.z - spot.z) < 4.2)) continue;
+        addLandmark(Grove.parkedCar(i * 2 + side + 5), at, side, 7.25, -side * Math.PI / 2 + (rand(i) - 0.5) * 0.03);
     }
 }
 
@@ -1194,7 +1218,7 @@ function buildWorld() {
     addTrees(tOf.newyork - 0.075, tOf.newyork + 0.03, 0.0065, 40);
 
     for (const [label, key] of [['DALLAS', 'dallas-1'], ['AUSTIN', 'austin-1'], ['DALLAS', 'dallas-2'], ['DENVER', 'denver'], ['CHARLESTON', 'charleston'], ['AUSTIN', 'austin-2'], ['NEW YORK', 'newyork']]) {
-        storySigns[key] = addSign(label, tOf[key], 8.4, label.length > 8 ? 12 : 9, '#f4efe6');
+        storySigns[key] = addSign(label, key === 'newyork' ? NYC_SIGN : tOf[key], 8.4, label.length > 8 ? 12 : 9, '#f4efe6');
     }
     addGumCourt(tOf.anu, 1);
     addKangarooMob(tOf.anu);
@@ -1215,6 +1239,7 @@ function buildWorld() {
     for (const [a, b] of [['dallas-1', 'hodges'], ['austin-1', 'ut-1'], ['ut-2', 'amd'], ['dallas-2', 'allegro'], ['denver', 'ghx']]) {
         lightsBetween(a, b, 0.008);
     }
+    addGroveStreet(tOf.newyork); // after the lamps, so nothing parks on one
 }
 
 function materialKey(material) {
@@ -1443,7 +1468,7 @@ const plateStops = [
     ['denver', 2016, 'COLORADO'], ['startup', 2017, 'COLORADO'], ['charleston', 2019, 'S. CAROLINA'],
     ['austin-2', 2020, 'TEXAS'], ['cake', 2021, 'TEXAS'], ['imo', 2022, 'TEXAS'], ['austin-out', 2025, 'TEXAS'],
     ['newyork', 2026, 'NEW YORK'], ['liberty', 2027, 'NEW YORK']
-].map(([key, year, place]) => ({ t: tOf[key] - 0.012, year, place }));
+].map(([key, year, place]) => ({ t: (key === 'newyork' ? NYC_SIGN : tOf[key]) - 0.012, year, place }));
 
 function updatePlate(t) {
     let i = 0;
@@ -1604,7 +1629,7 @@ function updateCar(t, speed, dt = 0) {
     moon.target.updateMatrixWorld();
     aimPlaceSigns();
     const baseFov = mobile ? 70 : 52;
-    const nextFov = baseFov + speed * 7 + boost * 9 - stop.gaze * (mobile ? 8 : 6);
+    const nextFov = baseFov + speed * 7 + boost * 9 - stop.gaze * (mobile ? 8 : 6) - stop.zoom;
     const shifted = Math.round(cardShift.x * stop.panel) || Math.round(cardShift.y * stop.panel);
     if (shifted) {
         const w = window.innerWidth;
@@ -1628,6 +1653,7 @@ const stop = {
     cruise: null, // where the car is driving itself: { to, brake }
     velocity: 0, // meters a second, while cruising
     gaze: 0, // 0 camera on the road, 1 camera on the sign
+    zoom: 0, // extra degrees, for a stop whose details are small
     yaw: 0, // how far the camera has turned from the road toward the sign
     turning: 0, // radians a second
     rise: 0, // slope of the view up to the sign
@@ -1657,6 +1683,7 @@ const places = stories.map((story, index) => {
     } else {
         at.copy(sign.position);
     }
+    if (story.key === 'startup') sign.parent.localToWorld(at.set(4.1, 5, -1.5)); // between the open garage and its sign
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'plus';
@@ -1852,13 +1879,14 @@ function updateStop(now, dt) {
         if (reducedMotion.matches || Math.abs(goal - value) < 0.0015) return goal;
         return value + (goal - value) * (1 - Math.exp(-dt * rate));
     };
-    const before = stop.gaze + stop.panel;
+    const before = stop.gaze + stop.panel + stop.zoom;
     stop.gaze = ease(stop.gaze, arriving ? 1 : 0, 1.5);
+    stop.zoom = ease(stop.zoom, (arriving && stop.story.zoom) || 0, 1.3);
     stop.panel = ease(stop.panel, stop.story ? 1 : 0, 2.2);
     if (stop.gaze > 0) stop.clock += dt;
     else stop.clock = 0;
     const turning = aimCamera(Boolean(arriving), dt);
-    return Boolean(stop.cruise) || turning || before !== stop.gaze + stop.panel;
+    return Boolean(stop.cruise) || turning || before !== stop.gaze + stop.panel + stop.zoom;
 }
 
 const gazeAt = new THREE.Vector3();
