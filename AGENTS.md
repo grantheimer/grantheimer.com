@@ -46,6 +46,7 @@ Positions along the route (`t`) count in steps of `UNIT` (2707) meters, so an of
 
 - `mergeScenery()` bakes everything from `buildWorld()` into a few static meshes. Anything that moves must be added after it runs, or be skipped inside it like `placeSigns`.
 - Never toggle a light's visibility or add lights while driving: three.js recompiles every shader and the page freezes. Change `intensity` instead.
+- Keep `samples` low on the composer's buffers at high pixel density; 4x took half of every frame on a Retina screen. Measure at device pixel ratio 2, not 1.
 - Avoid `transmission` materials; they draw the whole scene a second time.
 - Bump the `?v=` number on `drive.js` in `drive.html` when `drive.js` changes. The other modules and the `.bin` file have their own `?v=` where they are imported; `drive-landmarks.js` is imported in three places (`drive.js`, `drive-terrain.js`, `drive-stops.js`) that must match.
 - `warmUp()` compiles shaders and uploads textures before the first frame. Keep it, or the drive stutters as new things come into view.

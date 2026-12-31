@@ -1337,6 +1337,14 @@ function resize() {
     needsRender = true;
     renderer.setPixelRatio(pr);
     renderer.setSize(window.innerWidth, window.innerHeight, false);
+    // Edge smoothing is the costliest part of a frame. Dense screens need less of it.
+    const samples = quality < 0.7 ? 0 : pr > 1.3 || quality < 1 ? 2 : 4;
+    for (const buffer of [composer.renderTarget1, composer.renderTarget2]) {
+        if (buffer.samples !== samples) {
+            buffer.samples = samples;
+            buffer.dispose();
+        }
+    }
     composer.setPixelRatio(pr);
     composer.setSize(window.innerWidth, window.innerHeight);
     const mirror = pr * (mobileQuery.matches ? 0.4 : 0.5);
@@ -1652,9 +1660,10 @@ soundBtn.addEventListener('click', async () => {
     await applySound();
 });
 
-// Lower the resolution when frames run slow. If that does not help (a browser
-// capped at 30fps, say), go back up and stop trying.
-const pace = { frames: 0, time: 0, before: 0, done: false };
+// Lower the resolution when frames run slow. Frame rates snap to 60 or 30, so one
+// step may show no gain; only after two without any (a browser capped at 30fps,
+// say) go back up and stop trying.
+const pace = { frames: 0, time: 0, start: 0, steps: 0, done: false };
 
 function adaptQuality(frameMs) {
     if (pace.done || frameMs > 250) return;
@@ -1664,20 +1673,23 @@ function adaptQuality(frameMs) {
     const average = pace.time / pace.frames;
     pace.frames = 0;
     pace.time = 0;
-    if (pace.before && average > pace.before * 0.92) {
-        quality /= 0.8;
+    if (average < 21) {
+        pace.start = pace.steps = 0;
+        return;
+    }
+    if (pace.steps >= 2 && average > pace.start * 0.92) {
+        quality = 1;
         pace.done = true;
         mirrorOn = true;
         resize();
         return;
     }
-    pace.before = 0;
-    if (average < 21) return;
     if (quality < 0.6) {
         pace.done = true;
         return;
     }
-    pace.before = average;
+    if (!pace.steps) pace.start = average;
+    pace.steps++;
     quality *= 0.8;
     if (quality < 0.7) mirrorOn = false;
     resize();
