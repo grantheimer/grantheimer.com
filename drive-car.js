@@ -294,6 +294,7 @@ export function buildCar(env) {
     const alloy = new THREE.MeshStandardMaterial({ color: 0x9a8a78, roughness: 0.24, metalness: 1, envMap: env, envMapIntensity: 1.3 });
     const titanium = new THREE.MeshStandardMaterial({ color: 0x8a93b8, roughness: 0.22, metalness: 1, envMap: env, envMapIntensity: 1.5, side: THREE.DoubleSide });
     const tailLight = new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff1608, emissiveIntensity: 3.4 });
+    const hazard = new THREE.MeshStandardMaterial({ color: 0x1a0a00, emissive: 0xff7a10, emissiveIntensity: 0 });
     const headLight = new THREE.MeshStandardMaterial({ color: 0x222222, emissive: 0xe8f0ff, emissiveIntensity: 7, side: THREE.DoubleSide });
 
     const parts = new Map();
@@ -333,6 +334,7 @@ export function buildCar(env) {
         add(tailLight, tailTube(s * 0.44, s * 0.92, 0.625, 0.009, 0.01, 0.02));
         add(tailLight, tailTube(s * 0.52, s * 0.9, 0.575, 0.009, 0.01, 0.02));
     }
+    for (const s of [-1, 1]) add(hazard, tailTube(s * 0.6, s * 0.93, 0.662, 0.016, 0.014, 0.025));
     add(carbon, tailTube(-0.96, 0.96, 0.765, 0.03, -0.01, 0.03));
     // Diffuser
     add(carbon, box(1.5, 0.03, 0.55, 0, 0.25, -1.98, 0.3));
@@ -412,6 +414,6 @@ export function buildCar(env) {
             }`
     }));
 
-    car.userData = { wheels, flames, tailGlow, tailLight, plate, lamps: lamps.uLamps.value, shadow };
+    car.userData = { wheels, flames, tailGlow, tailLight, hazard, plate, lamps: lamps.uLamps.value, shadow };
     return car;
 }

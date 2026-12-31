@@ -371,6 +371,9 @@ export function createReflection() {
         eye.aspect = camera.aspect;
         eye.near = 0.3;
         eye.far = 420;
+        eye.view = null;
+        // The mirrored view is flipped left to right.
+        if (camera.view?.enabled) eye.setViewOffset(camera.view.fullWidth, camera.view.fullHeight, -camera.view.offsetX, camera.view.offsetY, camera.view.width, camera.view.height);
         eye.updateProjectionMatrix();
         eye.updateMatrixWorld();
         matrix.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
@@ -487,6 +490,9 @@ export function createFinish() {
             uRush: { value: 0 },
             uTime: { value: 0 },
             uExposure: { value: 1.25 },
+            uDim: { value: 0 },
+            uAspect: { value: 1 },
+            uFocus: { value: new THREE.Vector4(0.5, 0.5, 0.5, 0.2) },
             uTint: { value: new THREE.Color(0, 0, 0) }
         },
         vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -495,6 +501,8 @@ export function createFinish() {
             uniform sampler2D tDiffuse;
             uniform float uRush, uTime, uExposure;
             uniform vec3 uTint;
+            uniform float uDim, uAspect;
+            uniform vec4 uFocus;
             float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
             vec3 aces(vec3 v) {
                 v = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * v;
@@ -524,6 +532,10 @@ export function createFinish() {
 
                 col = aces(col * uExposure / 0.6);
                 col = clamp(col, 0.0, 1.0);
+                // Pulled over: the city dims, except around the sign (xy) and the car (zw).
+                vec2 wide = vec2(uAspect, 1.0);
+                float lit = max(smoothstep(0.55, 0.12, length((vUv - uFocus.xy) * wide)), smoothstep(0.5, 0.1, length((vUv - uFocus.zw) * wide)));
+                col *= 1.0 - uDim * 0.62 * (1.0 - lit);
                 float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
                 col = mix(vec3(l), col, 1.12);
                 col += uTint * (1.0 - l) * (1.0 - l) * 0.05; // the city's color in the shadows

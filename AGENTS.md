@@ -30,6 +30,7 @@ The site has three views:
 - `drive-landmarks.js` — the `Kit` builder, everyday buildings, every landmark, Bar Pisellino and its guests
 - `drive-terrain.js` — the Rockies with ski runs (`rockies()` beside the road, `frontRange()` ahead of it for narrow screens), and Uluru
 - `drive-stops.js` — Czech Stop, Pon Pon, the Cloak Room, the Charleston marsh, golf cart, palmettos
+- `drive-stories.js` — the text on each stop's card. It started as a copy of `timelineData`, so a changed fact needs editing in both
 - `vendor/three-0.170.0/` — three.js, unmodified, from the npm package; loaded through the import map in `drive.html`
 - `logos/` — sign logos from each organization's site or Wikipedia. Listed in `LOGOS` in `drive.js`; a missing file falls back to lettering
 - `drive-sculptures.bin` — the Statue of Liberty and kangaroo meshes, baked by `node tools/bake-sculptures.mjs`
@@ -39,6 +40,8 @@ Positions along the route (`t`) count in steps of `UNIT` (2707) meters, so an of
 `captions` in `drive.js` are deliberately faint and brief. `driveFailed()` in `drive.html` shows the fallback when WebGL or a file fails.
 
 `readScroll()` in `drive.js` gives faster scrolling more road per pixel, then moves the scrollbar to match once scrolling stops. Never move it while a finger is down: that cancels the touch. Scripted `scrollTo` calls map straight to the route.
+
+Each stop in `drive-stories.js` gets a plus on its sign (`storySigns` in `drive.js`, matched by `key`). `pullOver()` parks the car on the shoulder, turns the camera to the sign and opens the `#story` card; `driveOn()` undoes it. While `stop.story` or `stop.cruise` is set the car drives itself and `watchScroll()` replaces `readScroll()`.
 
 `clearings` in `drive.js` keeps filler buildings out of the way of landmarks. `horizons` holds landscapes that only show near their own city.
 
