@@ -29,7 +29,13 @@ The site has three views:
 - `drive-car.js` — the car
 - `drive-landmarks.js` — the `Kit` builder, everyday buildings, every landmark, Bar Pisellino and its guests
 - `drive-terrain.js` — the Rockies with ski runs, and Uluru
+- `drive-stops.js` — Czech Stop, Pon Pon, the Cloak Room, the Charleston marsh, golf cart, palmettos
+- `vendor/three-0.170.0/` — three.js, unmodified, from the npm package; loaded through the import map in `drive.html`
 - `drive-sculptures.bin` — the Statue of Liberty and kangaroo meshes, baked by `node tools/bake-sculptures.mjs`
+
+Positions along the route (`t`) count in steps of `UNIT` (2707) meters, so an offset of 0.01 is about 27 m however long the route is. Place things relative to `tOf`.
+
+`captions` in `drive.js` are deliberately faint and brief. `driveFailed()` in `drive.html` shows the fallback when WebGL or a file fails.
 
 `clearings` in `drive.js` keeps filler buildings out of the way of landmarks. `horizons` holds landscapes that only show near their own city.
 
@@ -38,7 +44,7 @@ The site has three views:
 - `mergeScenery()` bakes everything from `buildWorld()` into a few static meshes. Anything that moves must be added after it runs, or be skipped inside it like `placeSigns`.
 - Never toggle a light's visibility or add lights while driving: three.js recompiles every shader and the page freezes. Change `intensity` instead.
 - Avoid `transmission` materials; they draw the whole scene a second time.
-- Bump the `?v=` number on `drive.js` in `drive.html` when `drive.js` changes. The other modules and the `.bin` file have their own `?v=` where they are imported; `drive-landmarks.js` is imported in two places that must match.
+- Bump the `?v=` number on `drive.js` in `drive.html` when `drive.js` changes. The other modules and the `.bin` file have their own `?v=` where they are imported; `drive-landmarks.js` is imported in three places (`drive.js`, `drive-terrain.js`, `drive-stops.js`) that must match.
 - `warmUp()` compiles shaders and uploads textures before the first frame. Keep it, or the drive stutters as new things come into view.
 
 `showHome()` / `showTimeline()` swap CSS classes and use `history.pushState` for URL updates.

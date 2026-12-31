@@ -5,19 +5,15 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
     applySky, createFinish, createLamps, createMoods, createNightEnvironment, createReflection, createSky, createSnow
-} from './drive-look.js?v=1';
+} from './drive-look.js?v=2';
 import { buildCar } from './drive-car.js?v=1';
-import * as LM from './drive-landmarks.js?v=1';
-import { rockies, uluru } from './drive-terrain.js?v=1';
+import * as LM from './drive-landmarks.js?v=2';
+import { rockies, uluru } from './drive-terrain.js?v=2';
+import * as Stops from './drive-stops.js?v=1';
 
 const canvas = document.getElementById('driveCanvas');
 const soundBtn = document.getElementById('soundBtn');
-const errorEl = document.getElementById('driveError');
-
-window.addEventListener('unhandledrejection', (event) => {
-    errorEl.hidden = false;
-    errorEl.textContent = event.reason?.message || String(event.reason);
-});
+const captionEl = document.getElementById('caption');
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -57,8 +53,8 @@ go(36, 0, 0, 'dallas-1');
 go(38, 1, 0, 'smu');
 go(38, -1, 0, 'council');
 go(38, 0, 0, 'hodges');
-go(110, 14, 0);
-go(90, 8, 0);
+go(62, 12, 0);
+go(52, 10, 0);
 go(36, 0, 0, 'austin-1');
 go(120, 0, 0, 'ut-1');
 go(28, 0, 0);
@@ -71,8 +67,8 @@ go(18, -8, 0);
 go(28, 0, 0, 'ut-2');
 go(38, 1, 0, 'org');
 go(38, -1, 0, 'amd');
-go(120, -16, 0);
-go(80, -6, 0);
+go(62, -12, 0);
+go(52, -10, 0);
 go(36, 0, 0, 'dallas-2');
 go(44, 0, 0, 'allegro');
 go(120, 8, 0);
@@ -83,7 +79,7 @@ go(40, 2, 0, 'ghx');
 go(130, -10, 0);
 go(70, -4, 0);
 go(36, 0, 0, 'charleston');
-go(140, 12, 0);
+go(180, 12, 0);
 go(80, 6, 0);
 go(36, 0, 0, 'austin-2');
 go(84, 2, 0, 'austin-owl');
@@ -102,6 +98,10 @@ const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.2);
 // The default 200 samples over 2.7km makes the car's speed visibly uneven.
 curve.arcLengthDivisions = 3000;
 const curveLength = curve.getLength();
+// Positions along the route (every t below) count in steps of UNIT meters, not in
+// fractions of the route, so changing one stretch leaves offsets elsewhere alone.
+const UNIT = 2707;
+const T_END = curveLength / UNIT;
 const tOf = {};
 
 for (const mark of marks) {
@@ -115,11 +115,15 @@ for (const mark of marks) {
             best = t;
         }
     }
-    tOf[mark.name] = best;
+    tOf[mark.name] = best * T_END;
+}
+
+function lerpT(a, b, f) {
+    return tOf[a] + (tOf[b] - tOf[a]) * f;
 }
 
 function frameAt(t) {
-    const u = Math.min(0.999, Math.max(0.001, t));
+    const u = Math.min(0.999, Math.max(0.001, t / T_END));
     const p = curve.getPointAt(u);
     p.y = Math.max(0, p.y);
     const tangent = curve.getTangentAt(u);
@@ -186,7 +190,7 @@ function makeAsphalt() {
 const asphalt = makeAsphalt();
 
 function groundFrame(t) {
-    const u = Math.min(0.999, Math.max(0.001, t));
+    const u = Math.min(0.999, Math.max(0.001, t / T_END));
     const p = curve.getPointAt(u);
     p.y = Math.max(0, p.y);
     const tangent = curve.getTangentAt(u);
@@ -210,7 +214,7 @@ function buildRoad() {
     const indices = [];
     let last = -1;
     for (let i = 0; i <= segments; i++) {
-        const t = i / segments;
+        const t = i / segments * T_END;
         if (roadEnds(t)) {
             last = -1;
             continue;
@@ -256,7 +260,7 @@ function buildShoulders() {
     const indices = [];
     let last = -1;
     for (let i = 0; i <= segments; i++) {
-        const t = i / segments;
+        const t = i / segments * T_END;
         if (roadEnds(t)) {
             last = -1;
             continue;
@@ -382,9 +386,17 @@ function addSign(text, t, y, width, accent) {
     scene.add(mesh);
 }
 
+// West, Texas sits halfway, so the Czech Stop comes up on both trips between the cities.
+const CZECH = lerpT('hodges', 'austin-1', 0.5);
+const CZECH_BACK = lerpT('amd', 'dallas-2', 0.45);
+const PITT = tOf.charleston + 0.037;
+const PITT_LENGTH = 116;
+
 // Stretches kept clear so landmarks can be seen coming: [from, to, side].
 const clearings = [
     [tOf['dallas-1'] - 0.006, tOf['dallas-1'] + 0.004, 1],
+    [CZECH - 0.02, CZECH + 0.012, 1],
+    [CZECH_BACK - 0.02, CZECH_BACK + 0.012, -1],
     [tOf['austin-1'] - 0.016, tOf['austin-1'] + 0.02, 1],
     [tOf['ut-1'] - 0.016, tOf['ut-1'] + 0.012, 1],
     [tOf.anu + 0.003, tOf['ut-2'] - 0.003, 1],
@@ -393,7 +405,7 @@ const clearings = [
     [tOf.denver - 0.06, tOf.denver - 0.004, 1],
     [tOf.denver + 0.001, tOf.denver + 0.06, 1],
     [tOf.denver + 0.008, tOf.denver + 0.075, -1],
-    [tOf['austin-2'] - 0.034, tOf['austin-2'] - 0.004, -1],
+    [tOf['austin-2'] - 0.034, tOf['austin-2'] + 0.007, -1],
     [tOf['austin-owl'] - 0.012, tOf['austin-owl'] + 0.007, 1],
     [tOf['austin-sail'] - 0.012, tOf['austin-sail'] + 0.007, -1],
     [tOf['austin-jenga'] - 0.012, tOf['austin-jenga'] + 0.007, 1],
@@ -411,13 +423,13 @@ function isClear(t, sideSign) {
 const lots = [];
 
 function lotFree(t, sideSign, depth) {
-    const half = depth / 2 / curveLength;
+    const half = depth / 2 / UNIT;
     return !lots.some((lot) => lot.side === sideSign && Math.abs(lot.t - t) < lot.half + half);
 }
 
 function addBuilding(t, sideSign, opts) {
     if (!isClear(t, sideSign) || !lotFree(t, sideSign, opts.d + 1)) return;
-    lots.push({ t, side: sideSign, half: opts.d / 2 / curveLength });
+    lots.push({ t, side: sideSign, half: opts.d / 2 / UNIT });
     const pick = rand(t * 911);
     const style = opts.cool ? 'glass' : pick < 0.42 ? 'brick' : pick < 0.72 ? 'deco' : 'condo';
     const group = LM.cityBuilding(t * 977, opts.w, opts.h, opts.d, { style, city: opts.city });
@@ -440,7 +452,7 @@ function addBlock(t, style) {
     for (let i = 0; i < count; i++) {
         const side = i % 2 === 0 ? 1 : -1;
         const shift = (i - count / 2) * style.step;
-        addBuilding(Math.min(0.985, Math.max(0.01, t + shift)), side, {
+        addBuilding(Math.max(0.01, t + shift), side, {
             w: style.w[0] + rand(t * 20 + i) * style.w[1],
             h: style.h[0] + rand(t * 30 + i) * style.h[1],
             d: style.d[0] + rand(t * 15 + i) * style.d[1],
@@ -463,38 +475,6 @@ function placeOnRoad(group, t, sideSign, offset, yaw = 0) {
     scene.add(group);
 }
 
-function addGolfCart(t, sideSign) {
-    const { p, side, tangent } = frameAt(t);
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf7f4ee, roughness: 0.55, metalness: 0.05 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x1f6b45, roughness: 0.6 });
-    const group = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.42, 2.05), bodyMat);
-    body.position.y = 0.48;
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.35, 0.7), new THREE.MeshStandardMaterial({ color: 0x22262e, roughness: 0.7 }));
-    seat.position.set(0, 0.78, -0.15);
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.06, 1.7), roofMat);
-    roof.position.y = 1.55;
-    const postL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.7, 0.06), bodyMat);
-    postL.position.set(-0.52, 1.2, 0.55);
-    const postR = postL.clone();
-    postR.position.x = 0.52;
-    const wheelGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.16, 12);
-    wheelGeo.rotateZ(Math.PI / 2);
-    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.7 });
-    for (const [x, z] of [[-0.58, 0.62], [0.58, 0.62], [-0.58, -0.62], [0.58, -0.62]]) {
-        const wheel = new THREE.Mesh(wheelGeo, wheelMat);
-        wheel.position.set(x, 0.22, z);
-        group.add(wheel);
-    }
-    group.add(body, seat, roof, postL, postR);
-    group.scale.setScalar(1.7);
-    group.position.copy(p).addScaledVector(side, sideSign * 7.6);
-    group.position.y = p.y;
-    const flat = new THREE.Vector3(tangent.x, 0, tangent.z).normalize();
-    group.rotation.y = Math.atan2(flat.x, flat.z);
-    scene.add(group);
-}
-
 function fillCity(a, b, every, startPad = 1.1, endPad = 1.1, city = '') {
     const t0 = typeof a === 'number' ? a : tOf[a];
     const t1 = typeof b === 'number' ? b : tOf[b];
@@ -502,7 +482,7 @@ function fillCity(a, b, every, startPad = 1.1, endPad = 1.1, city = '') {
     for (let t = t0 + every * startPad; t < t1 - every * endPad; t += every) {
         const n = i + Math.round(t0 * 4000);
         for (const side of city ? [1, -1] : [i % 2 === 0 ? 1 : -1]) {
-            addBuilding(Math.min(0.985, t), side, {
+            addBuilding(t, side, {
                 w: 10 + rand(n + side) * 5,
                 h: 13 + rand(n + 2 + side) * 20,
                 d: 9 + rand(n + 4 + side) * 4,
@@ -515,16 +495,49 @@ function fillCity(a, b, every, startPad = 1.1, endPad = 1.1, city = '') {
     }
 }
 
+// Open road: stands of trees, now and then a gas station or a town water tower.
 function fillShoulders(a, b, every, startPad = 0.7, endPad = 0.4) {
-    const kinds = ['gas', 'house', 'diner', 'house', 'tower'];
+    const kinds = ['trees', 'gas', 'trees', 'tower', 'trees'];
     let i = Math.round(tOf[a] * 100);
     for (let t = tOf[a] + every * startPad; t < tOf[b] - every * endPad; t += every) {
         const side = i % 2 === 0 ? 1 : -1;
         const kind = kinds[i % kinds.length];
-        if (isClear(t, side) && lotFree(t, side, 14)) {
-            addLandmark(LM.wayside(t * 100, kind), t, side, kind === 'tower' ? 24 : 16 + rand(t * 23) * 3, 0.25);
+        if (kind === 'trees') {
+            for (let j = 0; j < 4; j++) addGrove(t + j * 0.0022, j % 2 ? side : -side, i * 7 + j);
+        } else if (isClear(t, side) && lotFree(t, side, 14)) {
+            addLandmark(LM.wayside(t * 100, kind), t, side, kind === 'tower' ? 24 : 17, 0.25);
         }
         i++;
+    }
+}
+
+function addGrove(t, side, seed) {
+    if (!isClear(t, side) || !lotFree(t, side, 5)) return;
+    addLandmark(LM.streetTree(seed % 11), t, side, 12 + rand(seed) * 9, rand(seed * 3) * 6, 1.3 + rand(seed * 5) * 0.8);
+}
+
+function addCzechStop(t, side) {
+    addLandmark(Stops.czechStop(), t, side, 27, 0.62);
+    for (let i = 0; i < 12; i++) addGrove(t - 0.018 + i * 0.0032, i < 5 && i % 2 ? side : -side, i * 5 + 3);
+}
+
+// Pitt Street Bridge, Mount Pleasant: marsh on both sides, the harbor bridge beyond.
+function addPittStreet() {
+    const sample = (d) => {
+        const { p, tangent, side } = frameAt(PITT + d / UNIT);
+        return { p, side, flat: new THREE.Vector3(tangent.x, 0, tangent.z).normalize() };
+    };
+    scene.add(Stops.marsh(sample, PITT_LENGTH, (material, amount) => reflection.wet(material, amount)));
+    addLandmark(Stops.golfCart(), PITT + 30 / UNIT, 1, 7.1, -Math.PI / 2 + 0.1, 1.3);
+    addPalmettoRow(PITT + 0.003, 0.0062, 7);
+
+    const far = [[Stops.ravenelBridge(), 235, 175, -0.5], [Stops.lighthouse(), 215, -120, 0]];
+    const { p, side, flat } = sample(0);
+    for (const [object, ahead, across, turn] of far) {
+        object.position.copy(p).addScaledVector(flat, ahead).addScaledVector(side, across).setY(0);
+        object.rotation.y = Math.atan2(flat.x, flat.z) + turn;
+        scene.add(object);
+        horizons.push({ object, from: tOf.charleston - 0.06, to: tOf.charleston - 0.02, gone: PITT + 0.05 });
     }
 }
 
@@ -542,7 +555,7 @@ const PLACES = {
 
 function addPlace(t, sideSign, label, accent, kind) {
     const spec = PLACES[kind];
-    lots.push({ t, side: sideSign, half: (spec.d + 5) / 2 / curveLength });
+    lots.push({ t, side: sideSign, half: (spec.d + 5) / 2 / UNIT });
     const group = new THREE.Group();
     const body = spec.body(label.length);
     body.rotation.y = spec.turn ? faceRoad(sideSign, spec.turn) : 0;
@@ -660,99 +673,13 @@ function addMountains(t) {
         const q = frameAt(at).p.clone().sub(p);
         path.push({ along: q.dot(heading), across: q.dot(side) });
     }
-    horizons.push({ object: scene.add(rockies({ origin: p, heading, side, path })).children.at(-1), from: 0.315, to: 0.37, gone: 0.68 });
-}
-
-let palmettoBarkTex = null;
-function palmettoBark() {
-    if (palmettoBarkTex) return palmettoBarkTex;
-    const c = document.createElement('canvas');
-    c.width = 128;
-    c.height = 512;
-    const g = c.getContext('2d');
-    g.fillStyle = '#6d5646';
-    g.fillRect(0, 0, 128, 512);
-    for (let y = 0; y < 512; y += 26) {
-        const ox = (Math.floor(y / 26) % 2) * 16;
-        for (let x = -20; x < 150; x += 32) {
-            const px = x + ox;
-            g.beginPath();
-            g.moveTo(px, y);
-            g.lineTo(px + 16, y + 13);
-            g.lineTo(px, y + 26);
-            g.lineTo(px - 16, y + 13);
-            g.closePath();
-            g.fillStyle = rand(y * 3 + x) > 0.45 ? '#7c624e' : '#4a3428';
-            g.fill();
-            g.strokeStyle = '#241810';
-            g.lineWidth = 2;
-            g.stroke();
-        }
-    }
-    palmettoBarkTex = new THREE.CanvasTexture(c);
-    palmettoBarkTex.colorSpace = THREE.SRGBColorSpace;
-    palmettoBarkTex.wrapS = THREE.RepeatWrapping;
-    palmettoBarkTex.wrapT = THREE.RepeatWrapping;
-    palmettoBarkTex.repeat.set(1, 3);
-    return palmettoBarkTex;
-}
-
-function addPalmetto(t, sideSign, scale) {
-    const { p, side, tangent } = frameAt(t);
-    const group = new THREE.Group();
-    const bark = new THREE.MeshStandardMaterial({ map: palmettoBark(), color: 0xffffff, roughness: 0.92 });
-    const trunkH = 6.4 * scale;
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.26 * scale, 0.4 * scale, trunkH, 8), bark);
-    trunk.position.y = trunkH / 2;
-    trunk.rotation.z = (rand(t * 40) - 0.5) * 0.08;
-    const crownshaft = new THREE.Mesh(new THREE.SphereGeometry(0.55 * scale, 10, 8), bark);
-    crownshaft.scale.y = 0.72;
-    crownshaft.position.y = trunkH * 0.96;
-    group.add(trunk, crownshaft);
-    const stemMat = new THREE.MeshStandardMaterial({ color: 0x314828, roughness: 0.7 });
-    function addFrond(yaw, pitch, length, color) {
-        const frond = new THREE.Group();
-        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025 * scale, 0.05 * scale, length * 0.62, 5), stemMat);
-        stem.position.y = length * 0.28;
-        stem.rotation.x = 0.35;
-        frond.add(stem);
-        const leafMat = new THREE.MeshStandardMaterial({ color, roughness: 0.58, side: THREE.DoubleSide });
-        for (let i = -5; i <= 5; i++) {
-            const len = length * (1.05 - Math.abs(i) * 0.07);
-            const leaf = new THREE.Mesh(new THREE.PlaneGeometry(0.22 * scale, len), leafMat);
-            const spread = i * 0.16;
-            leaf.position.set(Math.sin(spread) * length * 0.22, length * 0.62, Math.cos(spread) * 0.02);
-            leaf.rotation.z = spread;
-            leaf.rotation.x = -0.85 - Math.abs(i) * 0.04;
-            frond.add(leaf);
-        }
-        frond.rotation.x = pitch;
-        frond.rotation.y = yaw;
-        frond.position.y = trunkH;
-        group.add(frond);
-    }
-    for (let i = 0; i < 8; i++) {
-        const yaw = (i / 8) * Math.PI * 2 + 0.2;
-        const pitch = 0.7 + (i % 3) * 0.12;
-        const green = i % 4 === 0 ? 0x6d8f3c : i % 2 === 0 ? 0x2c6a34 : 0x1c4e2a;
-        addFrond(yaw, pitch, 3.4 * scale, green);
-    }
-    for (let i = 0; i < 6; i++) {
-        addFrond((i / 6) * Math.PI * 2, 1.55, 2.4 * scale, 0x6b4a2a);
-    }
-    const offset = 9.5 + rand(t * 17) * 2.5;
-    group.position.copy(p).addScaledVector(side, sideSign * offset);
-    group.position.y = p.y;
-    const flat = new THREE.Vector3(tangent.x, 0, tangent.z);
-    if (flat.lengthSq() < 1e-8) flat.set(0, 0, -1);
-    group.rotation.y = Math.atan2(flat.x, flat.z);
-    scene.add(group);
+    horizons.push({ object: scene.add(rockies({ origin: p, heading, side, path })).children.at(-1), from: t - 0.112, to: t - 0.07, gone: t + 0.16 });
 }
 
 function addPalmettoRow(start, step, count) {
     for (let i = 0; i < count; i++) {
-        const t = Math.min(0.985, Math.max(0.02, start + i * step));
-        addPalmetto(t, i % 2 === 0 ? 1 : -1, 0.85 + rand(i * 9 + start * 40) * 0.55);
+        const seed = i + Math.round(start * 900);
+        addLandmark(Stops.palmetto(seed), start + i * step, i % 2 ? -1 : 1, 9.7 + rand(seed) * 1.3, rand(seed * 7) * 6, 0.9 + rand(seed * 5) * 0.35);
     }
 }
 
@@ -1014,7 +941,7 @@ function addUluru(t) {
     rock.position.y = 0;
     rock.rotation.y = Math.atan2(flat.x, flat.z) + Math.PI / 2 + 0.3;
     scene.add(rock);
-    horizons.push({ object: rock, from: 0.18, to: 0.212, gone: 0.36 });
+    horizons.push({ object: rock, from: t - 0.059, to: t - 0.027, gone: t + 0.064 });
 }
 
 function addGumCourt(t, sideSign) {
@@ -1096,7 +1023,7 @@ function lightsBetween(a, b, every, endPad = 0) {
 }
 
 const placeSigns = [];
-// Landscapes too big for the merged scenery. Each rises over the horizon as its city nears.
+// Landscapes too big for the merged scenery. Each rises over the horizon as its city nears and sinks after.
 const horizons = [];
 
 function buildWorld() {
@@ -1132,19 +1059,23 @@ function buildWorld() {
     const dallas = { count: 6, step: 0.004, w: [12, 6], h: [8, 16], d: [10, 4], offset: 16, color: 0x2a2420, glow: 0.32, mixed: true };
     const austin = { count: 6, step: 0.004, w: [11, 5], h: [16, 36], d: [11, 4], offset: 16, color: 0x161820, glow: 0.5, mixed: true };
     const denver = { count: 5, step: 0.004, w: [10, 5], h: [12, 28], d: [10, 4], offset: 17, color: 0x1c2630, glow: 0.4, cool: true };
-    addPlace(Math.min(0.97, tOf.smu + 0.014), -1, 'SMU', '#f2d7b5', 'school');
+    addPlace(tOf.smu + 0.014, -1, 'SMU', '#f2d7b5', 'school');
     addPlace(tOf.council, 1, 'Dallas City Council', '#f4efe4', 'cityhall');
     addPlace(tOf.hodges, -1, 'Hodges Capital Management', '#f7f1e4', 'bank');
     addPlace(tOf['ut-1'], -1, 'University of Texas at Austin', '#ffb060', 'ut');
     addPlace(tOf.anu, 1, 'The Australian National University', '#d5f6ff', 'anu');
-    addPlace(Math.min(0.97, tOf['ut-2'] + 0.02), 1, 'University of Texas at Austin', '#ffb060', 'ut');
-    addPlace(Math.min(0.97, tOf.org + 0.012), -1, 'Owner Resource Group', '#fff7ef', 'bank');
+    addPlace(tOf['ut-2'] + 0.02, 1, 'University of Texas at Austin', '#ffb060', 'ut');
+    addPlace(tOf.org + 0.012, -1, 'Owner Resource Group', '#fff7ef', 'bank');
     addPlace(tOf.amd, 1, 'AMD', '#d9f6ff', 'work');
     addPlace(tOf.allegro, 1, 'ALLEGRO', '#f7f1e4', 'landmark');
-    addPlace(Math.min(0.97, tOf.startup + 0.012), 1, 'STARTUP', '#f7f1e4', 'garage');
+    addPlace(tOf.startup + 0.012, 1, 'STARTUP', '#f7f1e4', 'garage');
     addPlace(tOf.ghx, -1, 'GHX', '#c8f5d4', 'work');
     addPlace(tOf.cake, 1, 'CAKE', '#fff7ef', 'small');
     addPlace(tOf.imo, -1, 'IMO HEALTH', '#d9f6ff', 'work');
+    addCzechStop(CZECH, 1);
+    addCzechStop(CZECH_BACK, -1);
+    addLandmark(Stops.guideSign([['West', '1'], ['Austin', '102']], 'EXIT 353'), tOf.hodges + 0.013, 1, 9.6, 1.35);
+    addLandmark(Stops.guideSign([['West', '1'], ['Dallas', '78']], 'EXIT 353'), tOf.amd + 0.012, -1, 9.6, 1.35);
     addBlock(tOf['dallas-1'], dallas);
     addLandmark(LM.reunionTower(), tOf['dallas-1'], 1, 15);
     addBlock(tOf['austin-1'], austin);
@@ -1157,26 +1088,17 @@ function buildWorld() {
     addMountains(tOf.denver);
     addLandmark(LM.brewery(), tOf.denver - 0.032, -1, 18, 0.35);
     addLandmark(LM.cashRegister(), tOf.denver + 0.006, 1, 19, 0.2);
+    addLandmark(Stops.ponPon(), tOf.denver - 0.017, 1, 13.5, 0.75);
     for (const [shift, side, seed] of [[-0.003, 1, 1], [-0.003, -1, 2], [-0.017, 1, 3], [-0.017, -1, 4], [0.026, 1, 5]]) {
         addLandmark(LM.rainbowRow(6, seed), tOf.charleston + shift, side, 15.5);
     }
     addLandmark(LM.steepleChurch(), tOf.charleston + 0.013, 1, 16, 0.85);
     addLandmark(LM.steepleChurch(), tOf.charleston + 0.025, -1, 17, 0.7, 0.85);
-    addGolfCart(Math.min(0.99, tOf.charleston + 0.034), 1);
     addPalmettoRow(tOf.charleston - 0.044, 0.0065, 5);
-    addPalmettoRow(tOf.charleston + 0.048, 0.0065, 5);
-    const { p, side } = frameAt(tOf.charleston);
-    const water = new THREE.Mesh(
-        new THREE.PlaneGeometry(160, 240),
-        reflection.wet(new THREE.MeshStandardMaterial({ color: 0x0a2028, roughness: 0.25, metalness: 0.2 }), 1.6)
-    );
-    water.name = 'ground';
-    water.rotation.x = -Math.PI / 2;
-    water.position.copy(p).addScaledVector(side, -42);
-    water.position.y = -0.15;
-    scene.add(water);
+    addPittStreet();
+    addLandmark(Stops.cloakRoom(), tOf['austin-2'] - 0.002, -1, 16.5, 0.75);
     addBlock(tOf['austin-2'], austin);
-    addLandmark(LM.texasCapitol(), tOf['austin-2'] - 0.012, -1, 36, 1.2);
+    addLandmark(LM.texasCapitol(), tOf['austin-2'] - 0.012, -1, 40, 1.2);
     addLandmark(LM.frostTower(), tOf['austin-owl'], 1, 19, 0.45);
     addLandmark(LM.sailTower(), tOf['austin-sail'], -1, 19, 0.75);
     addLandmark(LM.jengaTower(), tOf['austin-jenga'], 1, 18, 0.25);
@@ -1188,7 +1110,7 @@ function buildWorld() {
     fillCity('austin-jenga', 'austin-out', 0.0055, 1.5, 0.8);
     addNewYork(tOf.newyork);
     addHarbor();
-    const downtowns = [['smu', 'hodges'], ['austin-1', 'ut-1'], ['ut-2', 'amd'], ['allegro', 0.425]];
+    const downtowns = [['smu', 'hodges'], ['austin-1', 'ut-1'], ['ut-2', 'amd'], ['allegro', tOf.allegro + 0.021]];
     for (const [a, b] of downtowns) fillCity(a, b, 0.0048, 0.6, 0.3);
     addTrees(tOf['austin-1'] - 0.01, tOf['ut-1'] + 0.01, 0.0075, 5);
     addTrees(tOf.newyork - 0.075, tOf.newyork + 0.03, 0.0065, 40);
@@ -1200,11 +1122,8 @@ function buildWorld() {
     addKangarooMob(tOf.anu);
     addUluru(tOf.anu);
 
-    fillShoulders('hodges', 'austin-1', 0.012);
-    fillShoulders('amd', 'dallas-2', 0.013);
     fillShoulders('allegro', 'denver', 0.014, 0.7, 2.8);
     fillShoulders('ghx', 'charleston', 0.016, 0.7, 3.4);
-    fillShoulders('charleston', 'austin-2', 0.015, 6, 0.6);
     fillShoulders('austin-out', 'newyork', 0.016, 0.8, 5.2);
     lightsBetween('hodges', 'austin-1', 0.008);
     lightsBetween('ut-1', 'ut-2', 0.01);
@@ -1382,7 +1301,9 @@ function scrollProgress() {
 
 let wheelSpin = 0;
 let smoothedSpeed = 0;
-let lastT = 0.012;
+const ROUTE_START = 0.012;
+const ROUTE_END = tOf.liberty - 0.008;
+let lastT = ROUTE_START;
 let lastNow = performance.now();
 const camTarget = new THREE.Vector3();
 const lookTarget = new THREE.Vector3();
@@ -1434,7 +1355,7 @@ function updatePlate(t) {
 
 function updateLook(t, p, tangent, time) {
     for (const { object, from, to, gone } of horizons) {
-        const up = THREE.MathUtils.smoothstep(t, from, to);
+        const up = THREE.MathUtils.smoothstep(t, from, to) * (1 - THREE.MathUtils.smoothstep(t, gone - 0.024, gone));
         object.visible = up > 0.01 && t < gone;
         object.scale.y = Math.max(0.01, up);
     }
@@ -1479,6 +1400,37 @@ function updateLook(t, p, tangent, time) {
     updatePlate(t);
 }
 
+// One quiet line per stop, there and gone as the building goes by.
+const captions = [
+    [tOf.smu - 0.007, 'SMU', '2009 \u2013 2010'],
+    [tOf.council - 0.007, 'Dallas City Council \u00b7 Intern', '2010'],
+    [tOf.hodges - 0.007, 'Hodges Capital Management \u00b7 Intern', '2010'],
+    [tOf['ut-1'] - 0.011, 'University of Texas at Austin', '2010 \u2013 2014'],
+    [tOf.anu - 0.012, 'Australian National University \u00b7 Study abroad', '2012'],
+    [tOf.org - 0.007, 'Owner Resource Group \u00b7 Intern', '2012 \u2013 2013'],
+    [tOf.amd - 0.006, 'AMD \u00b7 Intern', '2013'],
+    [tOf.allegro - 0.012, 'Allegro \u00b7 Implementation', '2014 \u2013 2016'],
+    [tOf.startup - 0.002, 'Startup attempt \u00b7 Founder', '2016 \u2013 2017'],
+    [tOf.ghx - 0.005, 'GHX \u00b7 Sales', '2017 \u2013 2021'],
+    [tOf.cake - 0.011, 'Cake \u00b7 Business Development', '2021 \u2013 2022'],
+    [tOf.imo - 0.012, 'IMO Health \u00b7 Sales', '2022 \u2013 present']
+].map(([t, name, years]) => ({ t, name, years }));
+let captionShown = null;
+let captionSince = 0;
+
+function updateCaption(t, now) {
+    const here = captions.find((c) => t > c.t && t < c.t + 0.008);
+    if (here && here !== captionShown) {
+        captionShown = here;
+        captionSince = now;
+        captionEl.textContent = `${here.name}  ${here.years}`;
+        captionEl.classList.add('on');
+    } else if (captionShown && now - captionSince > (here ? 2600 : 1300)) {
+        captionEl.classList.remove('on');
+        if (!here) captionShown = null; // may show again on the way back
+    }
+}
+
 let lean = 0;
 
 function updateCar(t, speed, dt = 0) {
@@ -1490,12 +1442,12 @@ function updateCar(t, speed, dt = 0) {
     car.lookAt(ahead);
     carShadow.position.set(p.x, 0.05, p.z);
     carShadow.quaternion.copy(car.quaternion);
-    const bend = frameAt(t + 14 / curveLength).tangent;
+    const bend = frameAt(t + 14 / UNIT).tangent;
     const turn = tangent.z * bend.x - tangent.x * bend.z;
     const wantedLean = reducedMotion.matches ? 0 : THREE.MathUtils.clamp(turn * speed * 0.9, -0.09, 0.09);
     lean += (wantedLean - lean) * (1 - Math.exp(-dt * 5));
     car.rotateZ(lean);
-    wheelSpin += (t - lastT) * curveLength / 0.34;
+    wheelSpin += (t - lastT) * UNIT / 0.34;
     for (const wheel of car.userData.wheels) wheel.rotation.x = wheelSpin;
     const boost = THREE.MathUtils.smoothstep(speed, 0.62, 0.94);
     const time = performance.now() / 1000;
@@ -1517,13 +1469,13 @@ function updateCar(t, speed, dt = 0) {
     const lift = mobile ? 2.7 : 2.15;
     // Sit on the line the car just drove, and drop back a little with speed.
     const trail = reducedMotion.matches ? 0 : speed * 1.4;
-    const heading = frameAt(t - 3 / curveLength).tangent;
+    const heading = frameAt(t - 3 / UNIT).tangent;
     camTarget.copy(p).addScaledVector(heading, -back - trail);
     camTarget.y += lift;
     lookTarget.copy(p).addScaledVector(tangent, mobile ? 13 : 16);
     lookTarget.y += mobile ? 1.7 : 1.35;
     // At the harbor the camera sinks behind the car and looks up at her.
-    const finale = THREE.MathUtils.smoothstep(t, 0.966, 0.982);
+    const finale = THREE.MathUtils.smoothstep(t, ROUTE_END - 0.016, ROUTE_END);
     lookTarget.y += finale * 2.9;
     camTarget.y -= finale * 0.55;
     camera.position.copy(camTarget);
@@ -1679,7 +1631,7 @@ function warmUp(root) {
 }
 warmUp(scene);
 
-let driveT = 0.012 + scrollProgress() * 0.97;
+let driveT = ROUTE_START + scrollProgress() * (ROUTE_END - ROUTE_START);
 let wasMoving = false;
 let restingSince = 0;
 let skipped = false;
@@ -1691,7 +1643,7 @@ function tick(now) {
     lastNow = now;
 
     // Ease toward the scroll position so wheel clicks become continuous motion.
-    const target = 0.012 + scrollProgress() * 0.97;
+    const target = ROUTE_START + scrollProgress() * (ROUTE_END - ROUTE_START);
     driveT += (target - driveT) * (reducedMotion.matches ? 1 : 1 - Math.exp(-dt * 7));
     if (Math.abs(target - driveT) < 1e-6) driveT = target;
 
@@ -1713,12 +1665,14 @@ function tick(now) {
             if (mirrorOn) reflection.render(renderer, scene, camera, hiddenInReflection);
             composer.render();
         } catch (err) {
-            errorEl.hidden = false;
-            errorEl.textContent = err.message || String(err);
+            console.error(err);
+            window.driveFailed();
             return;
         }
         if (moving && wasMoving) adaptQuality(frameMs);
+        document.body.classList.add('ready');
     }
+    updateCaption(driveT, now);
     wasMoving = moving;
     lastT = driveT;
     requestAnimationFrame(tick);

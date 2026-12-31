@@ -1,6 +1,6 @@
 // The Rockies above Denver, with night skiing, and Uluru.
 import * as THREE from 'three';
-import { Kit, rand } from './drive-landmarks.js?v=1';
+import { Kit, rand } from './drive-landmarks.js?v=2';
 
 const PI = Math.PI;
 const smooth = THREE.MathUtils.smoothstep;
@@ -338,7 +338,7 @@ export function uluru() {
 
     // Red sand, spinifex and desert oaks around the foot.
     const kit = new Kit(88);
-    kit.cyl('matte', 0x6a2412, 236, 232, 0.12, 0, -0.12, 0, 48);
+    kit.cyl('matte', 0x6a2412, 178, 174, 0.12, 0, -0.12, 0, 48);
     for (let i = 0; i < 260; i++) {
         const th = rand(i * 1.3) * PI * 2;
         const r = 1.12 + rand(i * 2.7) * 0.6;

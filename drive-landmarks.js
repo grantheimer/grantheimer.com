@@ -185,7 +185,7 @@ function makeFacade(style) {
         emissiveMap: make(m),
         emissive: 0xffffff,
         emissiveIntensity: style === 'shop' ? 0.95 : 0.95,
-        roughness: glass === 1 ? 0.22 : 0.8,
+        roughness: glass === 1 ? 0.4 : 0.8,
         metalness: glass === 1 ? 0.55 : 0,
         vertexColors: true
     });
@@ -322,7 +322,7 @@ export class Kit {
     }
 }
 
-function picture(w, h, draw, power = 1, alpha = false) {
+export function picture(w, h, draw, power = 1, alpha = false) {
     const map = canvasTexture(w, h, draw);
     return new THREE.MeshStandardMaterial({
         map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: power, roughness: 0.7,
@@ -413,41 +413,6 @@ export function wayside(seed, kind) {
         k.box('metal', 0x8a8f96, 0.2, 8, 0.2, 6.6, 0, 5);
         k.box('glow', 0xff5a2a, 2.2, 1.3, 0.3, 6.6, 7.2, 5, null, 1.7);
         k.box('glow', 0xfff0c8, 2, 0.8, 0.3, 6.6, 6.2, 5, null, 1.3);
-    } else if (kind === 'diner') {
-        k.box('metal', 0xc8ced6, 11, 1.3, 4.6, 0, 0.2, 0);
-        k.box('glow', 0xffc98a, 10.8, 1.25, 4.4, 0, 1.5, 0, null, 1.15);
-        for (let x = -5.4; x <= 5.5; x += 1.2) k.box('metal', 0xc8ced6, 0.12, 1.3, 4.65, x, 1.5, 0);
-        k.box('metal', 0xc8ced6, 11.2, 0.7, 4.9, 0, 2.75, 0);
-        k.box('glow', 0xff2a6a, 11.3, 0.07, 5, 0, 2.95, 0, null, 3.4);
-        k.box('glow', 0x3ad0ff, 11.3, 0.07, 5, 0, 3.2, 0, null, 3);
-        k.box('metal', 0x8a8f96, 0.16, 6, 0.16, -4.2, 0, 3.6);
-        k.mesh(new THREE.PlaneGeometry(3.6, 1.5).translate(-4.2, 6.1, 3.7), picture(512, 220, (g) => {
-            g.fillStyle = '#10060c';
-            g.fillRect(0, 0, 512, 220);
-            g.strokeStyle = '#3ad0ff';
-            g.lineWidth = 10;
-            g.strokeRect(14, 14, 484, 192);
-            g.fillStyle = '#ff5a8a';
-            g.font = 'italic 700 130px Georgia, serif';
-            g.textAlign = 'center';
-            g.fillText('Diner', 256, 152);
-        }, 2));
-    } else if (kind === 'house') {
-        const paint = [0x8a7a68, 0x5a6a72, 0x9a8a70][Math.floor(rand(seed) * 3)];
-        k.box('matte', paint, 7, 3.2, 5.4);
-        k.prism('matte', paint, [[-2.7, 0], [2.7, 0], [0, 2.1]], 7, -3.5, 3.2, 0, PI / 2);
-        for (const s of [-1, 1]) k.box('matte', 0x2c2624, 7.8, 0.14, 3.7, 0, 4.15, s * 1.5, [s * 0.66, 0, 0]);
-        k.box('matte', 0x6a3a2c, 0.8, 2.6, 0.8, 2.1, 4.2, -0.8);
-        k.box('matte', 0xe6ded0, 7.2, 0.14, 1.9, 0, 2.6, 3.5);
-        k.box('matte', 0x6a5a48, 7.2, 0.3, 1.9, 0, 0, 3.5);
-        for (const x of [-3.4, -1.1, 1.1, 3.4]) k.cyl('matte', 0xe6ded0, 0.08, 0.08, 2.4, x, 0.3, 4.3, 8);
-        for (const x of [-2.3, 2.3]) {
-            k.box('matte', 0xe6ded0, 1.5, 1.5, 0.1, x, 1.05, 2.7);
-            k.box('glow', 0xffc27a, 1.24, 1.24, 0.1, x, 1.18, 2.74, null, 1.3);
-            k.box('matte', 0xe6ded0, 0.07, 1.3, 0.1, x, 1.15, 2.78);
-        }
-        k.box('matte', 0x4a2a1c, 1, 2.1, 0.12, 0, 0.3, 2.72);
-        k.ball('glow', 0xffd08a, 0.1, 0.8, 2.2, 2.9, 4, 8);
     } else { // town water tower
         for (let i = 0; i < 6; i++) {
             const a = (i / 6) * PI * 2;
@@ -479,7 +444,7 @@ function pediment(k, color, w, h, depth, x, y, z) {
     }
 }
 
-function portico(k, color, w, h, count, r, x, y, z, deep = 2.4) {
+export function portico(k, color, w, h, count, r, x, y, z, deep = 2.4) {
     for (let i = 0; i < count; i++) column(k, color, r, h, x + (i / (count - 1) - 0.5) * (w - r * 3), y, z + deep - r * 1.5);
     k.box('matte', color, w, h * 0.13, deep + 0.4, x, y + h, z + deep / 2);
     k.box('matte', color, w + 0.5, 0.22, deep + 0.9, x, y + h * 1.13, z + deep / 2);
@@ -487,7 +452,7 @@ function portico(k, color, w, h, count, r, x, y, z, deep = 2.4) {
     for (let i = 0; i < 4; i++) k.box('matte', color, w + 1 + i * 0.7, y / 4, deep + 0.6 + i * 0.6, x, y - (i + 1) * (y / 4), z + deep / 2 + i * 0.3);
 }
 
-function archWindow(k, w, h, x, y, z, power = 1.2, trimColor = 0xd8cdbb, ry = 0) {
+export function archWindow(k, w, h, x, y, z, power = 1.2, trimColor = 0xd8cdbb, ry = 0) {
     k.at(x, y, z, ry, () => {
         const shape = (r, tall) => {
             const s = new THREE.Shape();
@@ -939,15 +904,26 @@ export function brewery() {
     }
     k.cyl('matte', brick, 1.1, 0.85, 17, 6, 0, -3.4, 18);
     k.cyl('matte', 0xc8b8a0, 1.05, 1.05, 0.5, 6, 16.6, -3.4, 18);
-    k.mesh(new THREE.PlaneGeometry(9, 1.7).translate(0, 8.5, 4.9), picture(1024, 194, (g) => {
+    k.mesh(new THREE.PlaneGeometry(15.4, 2).translate(0, 8.75, 4.9), picture(2048, 266, (g) => {
         g.fillStyle = '#140b07';
-        g.fillRect(0, 0, 1024, 194);
-        g.fillStyle = '#ffb45a';
-        g.font = '700 150px Georgia, serif';
+        g.fillRect(0, 0, 2048, 266);
+        g.strokeStyle = '#ffb45a';
+        g.lineWidth = 8;
+        g.strokeRect(14, 14, 2020, 238);
+        g.fillStyle = '#ffc878';
+        g.font = '700 172px Rockwell, "Roboto Slab", Georgia, serif';
         g.textAlign = 'center';
-        g.fillText('BREWERY', 512, 150);
-    }, 1.7));
-    for (const x of [-4, 0, 4]) k.box('metal', 0x3a3632, 0.1, 2.4, 0.1, x, 7.2, 4.8);
+        g.textBaseline = 'middle';
+        g.fillText('TEN BARREL BREWING', 1024, 142, 1940);
+    }, 1.5));
+    // Ten barrels, stacked four, three, two, one.
+    for (let row = 0; row < 4; row++) for (let i = 0; i < 4 - row; i++) {
+        const [x, y] = [-7.4 + (i + row / 2) * 1.12, 0.52 + row * 0.93];
+        k.add('patio', 0x9a5c28, new THREE.LatheGeometry([[0, -0.7], [0.42, -0.7], [0.52, -0.3], [0.54, 0], [0.52, 0.3], [0.42, 0.7], [0, 0.7]].map(([r, h]) => new THREE.Vector2(r, h)), 18).rotateX(PI / 2).translate(x, y, 6.6));
+        for (const z of [-0.48, 0.48]) k.add('metal', 0x5a5650, new THREE.CylinderGeometry(0.515, 0.515, 0.08, 18, 1, true).rotateX(PI / 2).translate(x, y, 6.6 + z));
+        k.add('patio', 0x3a2010, new THREE.RingGeometry(0.3, 0.33, 18).translate(x, y, 7.31));
+    }
+    for (const x of [-7, -3.5, 0, 3.5, 7]) k.box('metal', 0x3a3632, 0.1, 2.4, 0.1, x, 7.2, 4.8);
     return k.build();
 }
 
@@ -993,6 +969,18 @@ export function steepleChurch() {
 // Pastel Georgian row houses on East Bay Street. The row runs along x.
 export function rainbowRow(count = 6, seed = 1) {
     const k = new Kit(100 + seed);
+    // Windows on the end walls, since those are what you see coming.
+    for (const s of [-1, 1]) k.at(s * (count * 2.7 - 0.03), 0, 0, s * PI / 2, () => {
+        for (let f = 0; f < 3; f++) for (const x of [-2.1, 0.4, 2.6]) {
+            const y = 1.1 + f * 2.85;
+            k.box('matte', 0xf4eee2, 1.14, 1.9, 0.1, x, y - 0.1, 0.02);
+            if (rand(seed * 7 + f * 3 + x) > 0.4) k.box('glow', 0xffbe72, 0.94, 1.7, 0.1, x, y, 0.05, null, 1);
+            else k.box('pane', 0x1a2028, 0.94, 1.7, 0.1, x, y, 0.05);
+            k.box('matte', 0xf4eee2, 0.05, 1.7, 0.1, x, y, 0.08);
+            k.box('matte', 0xf4eee2, 0.94, 0.05, 0.1, x, y + 0.85, 0.08);
+            for (const e of [-1, 1]) k.box('matte', 0x20382c, 0.42, 1.7, 0.07, x + e * 0.82, y, 0.04);
+        }
+    });
     const pastels = [0xf0a8a0, 0xf4d58a, 0x9ed0c4, 0xa8c4e6, 0xf2b8c6, 0xc8dca0, 0xf6c08a, 0xb8b0dc];
     const w = 5.4;
     for (let i = 0; i < count; i++) {
@@ -1163,6 +1151,103 @@ export function flatiron() {
     slab(34, 0.7, 1);
     slab(34.7, 1.4, 0.3);
     return k.build();
+}
+
+// Builders for people and their drinks, added to the kit wherever it currently points.
+export function guests(k) {
+    const spritz = (x, y, z) => { // stemmed glass, orange aperitivo, ice, a slice and a straw
+        k.cyl('pane', 0xdfe8ee, 0.036, 0.036, 0.006, x, y, z, 10);
+        k.cyl('pane', 0xdfe8ee, 0.006, 0.006, 0.08, x, y, z, 5);
+        k.lathe('glow', 0xff5a10, [[0.004, 0.075], [0.04, 0.1], [0.052, 0.14], [0.05, 0.19], [0, 0.192]], x, y, z, 12);
+        k.box('glow', 0xffc890, 0.025, 0.02, 0.025, x + 0.012, y + 0.185, z, [0.4, 0.6, 0]);
+        k.add('glow', 0xffa020, new THREE.CylinderGeometry(0.03, 0.03, 0.007, 12).rotateX(PI / 2).translate(x + 0.045, y + 0.2, z));
+        k.rod('patio', 0x201a16, [x - 0.01, y + 0.12, z], [x - 0.045, y + 0.27, z + 0.02], 0.004, 1, 4);
+    };
+    const espresso = (x, y, z) => {
+        k.cyl('patio', 0xfffaf0, 0.045, 0.062, 0.01, x, y, z, 14);
+        k.cyl('patio', 0xfffaf0, 0.022, 0.035, 0.05, x, y + 0.01, z, 12);
+        k.cyl('patio', 0x4a2410, 0.03, 0.03, 0.003, x, y + 0.057, z, 12);
+        k.add('patio', 0xfffaf0, new THREE.TorusGeometry(0.016, 0.004, 5, 10).translate(x + 0.042, y + 0.036, z));
+    };
+    const limb = (color, from, to, r0, r1) => {
+        const A = new THREE.Vector3(...from);
+        const dir = new THREE.Vector3(...to).sub(A);
+        const geo = new THREE.CylinderGeometry(r1, r0, dir.length(), 10).translate(0, dir.length() / 2, 0);
+        geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()));
+        k.add('patio', color, geo.translate(...from));
+        k.ball('patio', color, r1, ...to, 1, 9);
+    };
+    const SKIN = [0xf0c4a0, 0xc88a60, 0x8a5434, 0xe0a880, 0x5e3a26];
+    const HAIR = [0x1c1410, 0x4a2c18, 0xc89850, 0x8a3c1c, 0x9a948c];
+    const TOPS = [0xf2ece0, 0x2a4668, 0xb03428, 0x4a6a50, 0x1c1c22, 0xd8a03a, 0x7a4a68, 0xc8b8a0];
+    const LEGS = [0x22304a, 0x1c1c20, 0x6a5a48, 0xd8ceb8];
+    const pick = (list, n) => list[Math.floor(rand(n) * list.length)];
+    const headOn = (n, x, y, z, turn) => k.at(x, y, z, turn, () => {
+        const skin = pick(SKIN, n + 1);
+        const hair = pick(HAIR, n * 3 + 2);
+        k.add('patio', skin, new THREE.SphereGeometry(0.1, 16, 12).scale(0.86, 1.18, 0.98));
+        k.ball('patio', skin, 0.018, 0, -0.01, 0.1, 1, 6);
+        k.add('patio', hair, new THREE.SphereGeometry(0.113, 16, 10, 0, PI * 2, 0, PI * 0.55).scale(0.9, 1.15, 1.02).rotateX(-0.42).translate(0, 0.012, -0.01));
+        const cut = rand(n * 7);
+        if (cut > 0.55) { // long hair, or a bun
+            k.add('patio', hair, new THREE.SphereGeometry(0.11, 12, 10).scale(0.92, 1.5, 0.6).translate(0, -0.08, -0.07));
+        } else if (cut > 0.35) k.ball('patio', hair, 0.055, 0, 0.1, -0.1, 1, 10);
+        for (const s of [-1, 1]) k.box('patio', 0x1a120e, 0.022, 0.011, 0.01, s * 0.034, 0.012, 0.092);
+        if (rand(n * 11) > 0.8) for (const s of [-1, 1]) k.add('patio', 0x0c0c0e, new THREE.TorusGeometry(0.026, 0.005, 5, 12).translate(s * 0.035, 0.016, 0.1));
+    });
+    // Seated, facing +z toward the table. pose: 0 lifting a glass, 1 elbows in, 2 leaning back.
+    const sitter = (n, drink, fixed) => {
+        const top = pick(TOPS, n);
+        const legs = pick(LEGS, n * 5);
+        const skin = pick(SKIN, n + 1);
+        const pose = fixed ?? Math.floor(rand(n * 13) * 3);
+        const lean = pose === 2 ? -0.05 : 0.09;
+        const y = 0.52;
+        const chest = 0.98;
+        k.add('patio', top, new THREE.CapsuleGeometry(0.135, 0.34, 5, 14).scale(1.22, 1, 0.8).rotateX(lean * 2).translate(0, y + 0.25, lean * 0.5));
+        limb(skin, [0, chest, lean], [0, chest + 0.12, lean * 1.2], 0.045, 0.042);
+        headOn(n, 0, chest + 0.24, lean * 1.3 + 0.02, (rand(n * 17) - 0.5) * 0.9);
+        const crossed = rand(n * 19) > 0.5;
+        for (const s of [-1, 1]) {
+            const over = crossed && s > 0;
+            const knee = over ? [-0.04, 0.63, 0.42] : [s * 0.1, 0.5, 0.42];
+            const foot = over ? [-0.12, 0.26, 0.58] : [s * 0.1, 0.07, 0.36];
+            limb(legs, [s * 0.09, y, 0.02], knee, 0.085, 0.066);
+            limb(legs, knee, foot, 0.062, 0.042);
+            k.add('patio', 0x1a1412, new THREE.SphereGeometry(0.05, 10, 7).scale(0.85, 0.75, 1.9).translate(foot[0], foot[1] - 0.03, foot[2] + 0.05));
+            const shoulder = [s * 0.17, chest - 0.06, lean];
+            const raised = pose === 0 && s > 0;
+            const elbow = raised ? [s * 0.25, 0.8, 0.22] : pose === 2 ? [s * 0.25, 0.74, 0.03] : [s * 0.23, 0.78, 0.26];
+            const hand = raised ? [s * 0.11, 1.03, 0.36] : pose === 2 ? [s * 0.1, 0.66, 0.26] : [s * 0.08, 0.79, 0.46];
+            limb(top, shoulder, elbow, 0.056, 0.045);
+            limb(rand(n * 23) > 0.5 ? skin : top, elbow, hand, 0.04, 0.03);
+            k.ball('patio', skin, 0.038, ...hand, 1, 9);
+            if (raised) drink(hand[0], hand[1] + 0.01, hand[2] + 0.035);
+        }
+        return pose === 0;
+    };
+    // On their feet, facing +z, sometimes with a glass in hand.
+    const stander = (n, holding) => {
+        const top = pick(TOPS, n);
+        const legs = pick(LEGS, n * 5);
+        const skin = pick(SKIN, n + 1);
+        const shift = (rand(n * 3) - 0.5) * 0.06;
+        for (const s of [-1, 1]) {
+            limb(legs, [s * 0.085 + shift, 0.92, 0], [s * 0.11, 0.08, s * 0.05], 0.088, 0.05);
+            k.add('patio', 0x1a1412, new THREE.SphereGeometry(0.05, 10, 7).scale(0.85, 0.75, 1.9).translate(s * 0.11, 0.04, s * 0.05 + 0.05));
+            const up = holding && s > 0;
+            const elbow = up ? [0.25, 1.12, 0.08] : [s * 0.25, 1.1, -0.02];
+            const hand = up ? [0.13, 1.2, 0.28] : [s * 0.2, 0.86, 0.08];
+            limb(top, [s * 0.18 + shift, 1.37, 0], elbow, 0.056, 0.045);
+            limb(rand(n * 23) > 0.5 ? skin : top, elbow, hand, 0.042, 0.032);
+            k.ball('patio', skin, 0.038, ...hand, 1, 9);
+            if (up) spritz(hand[0], hand[1], hand[2] + 0.03);
+        }
+        k.add('patio', top, new THREE.CapsuleGeometry(0.14, 0.34, 5, 14).scale(1.2, 1, 0.8).translate(shift, 1.17, 0));
+        limb(skin, [shift, 1.4, 0], [shift, 1.52, 0], 0.045, 0.042);
+        headOn(n, shift, 1.64, 0.02, (rand(n * 17) - 0.5) * 0.8);
+    };
+    return { spritz, espresso, limb, headOn, sitter, stander };
 }
 
 // Bar Pisellino: the ground-floor corner of a wedge-shaped brick building in the West
@@ -1560,77 +1645,7 @@ export function barPisellino() {
         k.box('patio', iron, 0.42, 0.045, 0.4, 0, 0.44, 0);
         for (const y of [0.66, 0.8]) k.box('patio', iron, 0.42, 0.08, 0.02, 0, y, -0.15 - (y - 0.6) * 0.3);
     };
-    const spritz = (x, y, z) => { // stemmed glass, orange aperitivo, ice, a slice and a straw
-        k.cyl('pane', 0xdfe8ee, 0.036, 0.036, 0.006, x, y, z, 10);
-        k.cyl('pane', 0xdfe8ee, 0.006, 0.006, 0.08, x, y, z, 5);
-        k.lathe('glow', 0xff5a10, [[0.004, 0.075], [0.04, 0.1], [0.052, 0.14], [0.05, 0.19], [0, 0.192]], x, y, z, 12);
-        k.box('glow', 0xffc890, 0.025, 0.02, 0.025, x + 0.012, y + 0.185, z, [0.4, 0.6, 0]);
-        k.add('glow', 0xffa020, new THREE.CylinderGeometry(0.03, 0.03, 0.007, 12).rotateX(PI / 2).translate(x + 0.045, y + 0.2, z));
-        k.rod('patio', 0x201a16, [x - 0.01, y + 0.12, z], [x - 0.045, y + 0.27, z + 0.02], 0.004, 1, 4);
-    };
-    const espresso = (x, y, z) => {
-        k.cyl('patio', 0xfffaf0, 0.045, 0.062, 0.01, x, y, z, 14);
-        k.cyl('patio', 0xfffaf0, 0.022, 0.035, 0.05, x, y + 0.01, z, 12);
-        k.cyl('patio', 0x4a2410, 0.03, 0.03, 0.003, x, y + 0.057, z, 12);
-        k.add('patio', 0xfffaf0, new THREE.TorusGeometry(0.016, 0.004, 5, 10).translate(x + 0.042, y + 0.036, z));
-    };
-    const limb = (color, from, to, r0, r1) => {
-        const A = new THREE.Vector3(...from);
-        const dir = new THREE.Vector3(...to).sub(A);
-        const geo = new THREE.CylinderGeometry(r1, r0, dir.length(), 10).translate(0, dir.length() / 2, 0);
-        geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()));
-        k.add('patio', color, geo.translate(...from));
-        k.ball('patio', color, r1, ...to, 1, 9);
-    };
-    const SKIN = [0xf0c4a0, 0xc88a60, 0x8a5434, 0xe0a880, 0x5e3a26];
-    const HAIR = [0x1c1410, 0x4a2c18, 0xc89850, 0x8a3c1c, 0x9a948c];
-    const TOPS = [0xf2ece0, 0x2a4668, 0xb03428, 0x4a6a50, 0x1c1c22, 0xd8a03a, 0x7a4a68, 0xc8b8a0];
-    const LEGS = [0x22304a, 0x1c1c20, 0x6a5a48, 0xd8ceb8];
-    const pick = (list, n) => list[Math.floor(rand(n) * list.length)];
-    const headOn = (n, x, y, z, turn) => k.at(x, y, z, turn, () => {
-        const skin = pick(SKIN, n + 1);
-        const hair = pick(HAIR, n * 3 + 2);
-        k.add('patio', skin, new THREE.SphereGeometry(0.1, 16, 12).scale(0.86, 1.18, 0.98));
-        k.ball('patio', skin, 0.018, 0, -0.01, 0.1, 1, 6);
-        k.add('patio', hair, new THREE.SphereGeometry(0.113, 16, 10, 0, PI * 2, 0, PI * 0.55).scale(0.9, 1.15, 1.02).rotateX(-0.42).translate(0, 0.012, -0.01));
-        const cut = rand(n * 7);
-        if (cut > 0.55) { // long hair, or a bun
-            k.add('patio', hair, new THREE.SphereGeometry(0.11, 12, 10).scale(0.92, 1.5, 0.6).translate(0, -0.08, -0.07));
-        } else if (cut > 0.35) k.ball('patio', hair, 0.055, 0, 0.1, -0.1, 1, 10);
-        for (const s of [-1, 1]) k.box('patio', 0x1a120e, 0.022, 0.011, 0.01, s * 0.034, 0.012, 0.092);
-        if (rand(n * 11) > 0.8) for (const s of [-1, 1]) k.add('patio', 0x0c0c0e, new THREE.TorusGeometry(0.026, 0.005, 5, 12).translate(s * 0.035, 0.016, 0.1));
-    });
-    // Seated, facing +z toward the table. pose: 0 lifting a glass, 1 elbows in, 2 leaning back.
-    const sitter = (n, drink) => {
-        const top = pick(TOPS, n);
-        const legs = pick(LEGS, n * 5);
-        const skin = pick(SKIN, n + 1);
-        const pose = Math.floor(rand(n * 13) * 3);
-        const lean = pose === 2 ? -0.05 : 0.09;
-        const y = 0.52;
-        const chest = 0.98;
-        k.add('patio', top, new THREE.CapsuleGeometry(0.135, 0.34, 5, 14).scale(1.22, 1, 0.8).rotateX(lean * 2).translate(0, y + 0.25, lean * 0.5));
-        limb(skin, [0, chest, lean], [0, chest + 0.12, lean * 1.2], 0.045, 0.042);
-        headOn(n, 0, chest + 0.24, lean * 1.3 + 0.02, (rand(n * 17) - 0.5) * 0.9);
-        const crossed = rand(n * 19) > 0.5;
-        for (const s of [-1, 1]) {
-            const over = crossed && s > 0;
-            const knee = over ? [-0.04, 0.63, 0.42] : [s * 0.1, 0.5, 0.42];
-            const foot = over ? [-0.12, 0.26, 0.58] : [s * 0.1, 0.07, 0.36];
-            limb(legs, [s * 0.09, y, 0.02], knee, 0.085, 0.066);
-            limb(legs, knee, foot, 0.062, 0.042);
-            k.add('patio', 0x1a1412, new THREE.SphereGeometry(0.05, 10, 7).scale(0.85, 0.75, 1.9).translate(foot[0], foot[1] - 0.03, foot[2] + 0.05));
-            const shoulder = [s * 0.17, chest - 0.06, lean];
-            const raised = pose === 0 && s > 0;
-            const elbow = raised ? [s * 0.25, 0.8, 0.22] : pose === 2 ? [s * 0.25, 0.74, 0.03] : [s * 0.23, 0.78, 0.26];
-            const hand = raised ? [s * 0.11, 1.03, 0.36] : pose === 2 ? [s * 0.1, 0.66, 0.26] : [s * 0.08, 0.79, 0.46];
-            limb(top, shoulder, elbow, 0.056, 0.045);
-            limb(rand(n * 23) > 0.5 ? skin : top, elbow, hand, 0.04, 0.03);
-            k.ball('patio', skin, 0.038, ...hand, 1, 9);
-            if (raised) drink(hand[0], hand[1] + 0.01, hand[2] + 0.035);
-        }
-        return pose === 0;
-    };
+    const { spritz, espresso, limb, headOn, sitter } = guests(k);
     let guest = 11;
     const set = (x, z, ry, filled = 2) => k.at(x, 0.03, z, ry, () => {
         k.cyl('patio', 0x2c2c32, 0.36, 0.36, 0.025, 0, 0.72, 0, 24);
