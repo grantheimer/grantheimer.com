@@ -31,6 +31,7 @@ The site has three views:
 - `drive-terrain.js` — the Rockies with ski runs (`rockies()` beside the road, `frontRange()` ahead of it for narrow screens), and Uluru
 - `drive-stops.js` — Czech Stop, Pon Pon, the Cloak Room, the Charleston marsh, golf cart, palmettos
 - `drive-grove.js` — Grove Street before the harbor: the corner cafe building, townhouses, autumn trees, parked cars
+- `drive-boat.js` — the party boat by the Statue of Liberty
 - `drive-stories.js` — the text on each stop's card. It started as a copy of `timelineData`, so a changed fact needs editing in both
 - `vendor/three-0.170.0/` — three.js, unmodified, from the npm package; loaded through the import map in `index.html`
 - `logos/` — sign logos from each organization's site or Wikipedia. Listed in `LOGOS` in `drive.js`; a missing file falls back to lettering
@@ -52,7 +53,7 @@ Each stop in `drive-stories.js` gets a plus on its sign (`storySigns` in `drive.
 - Never toggle a light's visibility or add lights while driving: three.js recompiles every shader and the page freezes. Change `intensity` instead.
 - Keep `samples` low on the composer's buffers at high pixel density; 4x took half of every frame on a Retina screen. Measure at device pixel ratio 2, not 1.
 - Avoid `transmission` materials; they draw the whole scene a second time.
-- Bump the `?v=` number on `drive.js` in `index.html` when `drive.js` changes. The other modules and the `.bin` file have their own `?v=` where they are imported; `drive-landmarks.js` is imported in four places (`drive.js`, `drive-terrain.js`, `drive-stops.js`, `drive-grove.js`) that must match.
+- Bump the `?v=` number on `drive.js` in `index.html` when `drive.js` changes. The other modules and the `.bin` file have their own `?v=` where they are imported; `drive-landmarks.js` is imported in five places (`drive.js`, `drive-terrain.js`, `drive-stops.js`, `drive-grove.js`, `drive-boat.js`) that must match.
 - `warmUp()` compiles shaders and uploads textures before the first frame. Keep it, or the drive stutters as new things come into view.
 - The `#loader` in `index.html` animates only `transform` and `opacity`, so it keeps moving while the main thread builds the world.
 

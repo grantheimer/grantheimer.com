@@ -5,12 +5,13 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
     applySky, createFinish, createLamps, createMoods, createNightEnvironment, createReflection, createSky, createSnow
-} from './drive-look.js?v=3';
+} from './drive-look.js?v=4';
 import { buildCar } from './drive-car.js?v=2';
 import * as LM from './drive-landmarks.js?v=3';
 import { frontRange, rockies, uluru } from './drive-terrain.js?v=4';
 import * as Stops from './drive-stops.js?v=3';
 import * as Grove from './drive-grove.js?v=1';
+import { partyBoat } from './drive-boat.js?v=1';
 import { stories } from './drive-stories.js?v=2';
 
 const canvas = document.getElementById('driveCanvas');
@@ -463,7 +464,8 @@ const PITT = tOf.charleston + 0.037;
 const PITT_LENGTH = 116;
 
 // Stretches kept clear so landmarks can be seen coming: [from, to, side].
-const NYC_SIGN = tOf.newyork - 0.053; // just before Bar Pisellino
+// Cities whose sign hangs ahead of the middle of town: by Ten Barrel, by Bar Pisellino.
+const cityLimit = { denver: tOf.denver - 0.036, newyork: tOf.newyork - 0.053 };
 const clearings = [
     [tOf['dallas-1'] - 0.006, tOf['dallas-1'] + 0.004, 1],
     [CZECH - 0.02, CZECH + 0.012, -1],
@@ -732,6 +734,9 @@ function addHarbor() {
     base.scale.setScalar(0.92);
     const flood = new THREE.PointLight(0xffe8c8, 2600, 90, 1.7);
     put(flood, 92, 12).position.y = 34;
+    // A tall screen only sees a narrow strip of river, so the boat sits farther out there.
+    const [ahead, across] = innerWidth < innerHeight ? [62, 9.5] : [33, 17];
+    put(partyBoat(), ahead, across, Math.PI / 2 + 0.3);
     put(LM.farSkyline(210, 26, 620), 620, -420, Math.PI + 0.35);
     put(LM.farSkyline(260, 16, 460), 700, 430, Math.PI - 0.35);
 
@@ -1218,7 +1223,7 @@ function buildWorld() {
     addTrees(tOf.newyork - 0.075, tOf.newyork + 0.03, 0.0065, 40);
 
     for (const [label, key] of [['DALLAS', 'dallas-1'], ['AUSTIN', 'austin-1'], ['DALLAS', 'dallas-2'], ['DENVER', 'denver'], ['CHARLESTON', 'charleston'], ['AUSTIN', 'austin-2'], ['NEW YORK', 'newyork']]) {
-        storySigns[key] = addSign(label, key === 'newyork' ? NYC_SIGN : tOf[key], 8.4, label.length > 8 ? 12 : 9, '#f4efe6');
+        storySigns[key] = addSign(label, cityLimit[key] ?? tOf[key], 8.4, label.length > 8 ? 12 : 9, '#f4efe6');
     }
     addGumCourt(tOf.anu, 1);
     addKangarooMob(tOf.anu);
@@ -1468,7 +1473,7 @@ const plateStops = [
     ['denver', 2016, 'COLORADO'], ['startup', 2017, 'COLORADO'], ['charleston', 2019, 'S. CAROLINA'],
     ['austin-2', 2020, 'TEXAS'], ['cake', 2021, 'TEXAS'], ['imo', 2022, 'TEXAS'], ['austin-out', 2025, 'TEXAS'],
     ['newyork', 2026, 'NEW YORK'], ['liberty', 2027, 'NEW YORK']
-].map(([key, year, place]) => ({ t: (key === 'newyork' ? NYC_SIGN : tOf[key]) - 0.012, year, place }));
+].map(([key, year, place]) => ({ t: (cityLimit[key] ?? tOf[key]) - 0.012, year, place }));
 
 function updatePlate(t) {
     let i = 0;

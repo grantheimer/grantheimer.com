@@ -53,7 +53,7 @@ export function createMoods(tOf) {
         [tOf.anu - 0.012, 'canberra'], [tOf.anu + 0.008, 'canberra'],
         [tOf['ut-2'], 'austin'], [tOf.amd, 'austin'],
         [tOf['dallas-2'], 'dallas2'], [tOf.allegro, 'dallas2'],
-        [tOf.denver - 0.02, 'denver'], [tOf.ghx, 'denver'],
+        [tOf.denver - 0.045, 'denver'], [tOf.ghx, 'denver'],
         [tOf.charleston - 0.02, 'charleston'], [tOf.charleston + 0.068, 'charleston'],
         [tOf['austin-2'], 'austin2'], [tOf['austin-out'], 'austin2'],
         [tOf.newyork - 0.06, 'newyork'], [tOf.newyork, 'newyork'],

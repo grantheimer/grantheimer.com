@@ -319,12 +319,6 @@
             visibility: hidden;
         }
 
-        #loader h1 {
-            margin: 0 0 18px;
-            color: #f0eade;
-            font: 24px/1.2 Georgia, 'Times New Roman', serif;
-        }
-
         /* Only transform and opacity move here: those keep running while the
            page is busy building the drive. */
         #loader p {
@@ -443,7 +437,7 @@
             <button id="story-next" type="button">Next</button>
         </nav>
     </section>
-    <div id="loader"><h1>Grant Heimer</h1><p role="status">Your drive is loading</p><div id="cities" aria-hidden="true"><span style="animation-delay:0.0s">Dallas</span><span style="animation-delay:1.2s">Austin</span><span style="animation-delay:2.4s">Canberra</span><span style="animation-delay:3.6s">Denver</span><span style="animation-delay:4.8s">Charleston</span><span style="animation-delay:6.0s">New York</span></div></div>
+    <div id="loader"><p role="status">Your drive is loading</p><div id="cities" aria-hidden="true"><span style="animation-delay:0.0s">Dallas</span><span style="animation-delay:1.2s">Austin</span><span style="animation-delay:2.4s">Canberra</span><span style="animation-delay:3.6s">Denver</span><span style="animation-delay:4.8s">Charleston</span><span style="animation-delay:6.0s">New York</span></div></div>
     <div id="fallback" hidden><p>This drive needs 3D graphics, and they couldn’t start here. <a href="/about">Read about Grant instead</a>.</p></div>
     <noscript><style>#loader { display: none; }</style><p style="color:#f5f0e6;text-align:center;padding-top:40vh">This drive needs JavaScript. <a href="/about" style="color:#ffc27a">Read about Grant instead</a>.</p></noscript>
     <script>
@@ -468,6 +462,6 @@
         }
     }
     </script>
-    <script type="module" src="./drive.js?v=118" onerror="driveFailed()"></script>
+    <script type="module" src="./drive.js?v=119" onerror="driveFailed()"></script>
 </body>
 </html>
