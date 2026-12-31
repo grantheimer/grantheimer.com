@@ -1,5 +1,5 @@
 // What the card says at each stop, in route order. The text started as a copy of the
-// timeline in index.html; edit it here to say more on the drive.
+// timeline in about.html; edit it here to say more on the drive.
 export const stories = [
     { key: 'dallas-1', name: 'Dallas, TX', years: 'January 2009 – August 2010', text: 'I grew up in Dallas, TX, and spent my freshman year of college at SMU.' },
     { key: 'smu', name: 'SMU', years: 'May 2009 – August 2010', text: 'Attended SMU in the BBA Scholars Program as a freshman before transferring to UT-Austin.' },
