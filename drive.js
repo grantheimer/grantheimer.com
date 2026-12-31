@@ -7,19 +7,18 @@ import {
     applySky, createFinish, createLamps, createMoods, createNightEnvironment, createReflection, createSky, createSnow
 } from './drive-look.js?v=4';
 import { buildCar } from './drive-car.js?v=2';
-import * as LM from './drive-landmarks.js?v=3';
-import { frontRange, rockies, uluru } from './drive-terrain.js?v=4';
-import * as Stops from './drive-stops.js?v=4';
-import { commodore, discoTime, iceHouse } from './drive-locals.js?v=1';
-import { hudsonWalk } from './drive-hudson.js?v=1';
-import * as Grove from './drive-grove.js?v=1';
-import { partyBoat } from './drive-boat.js?v=1';
+import * as LM from './drive-landmarks.js?v=4';
+import { frontRange, rockies, uluru } from './drive-terrain.js?v=5';
+import * as Stops from './drive-stops.js?v=5';
+import { commodore, discoTime, iceHouse } from './drive-locals.js?v=2';
+import { hudsonWalk, jerseyShore } from './drive-hudson.js?v=2';
+import * as Grove from './drive-grove.js?v=2';
+import { partyBoat } from './drive-boat.js?v=2';
 import { stories } from './drive-stories.js?v=2';
 
 const canvas = document.getElementById('driveCanvas');
 const soundBtn = document.getElementById('soundBtn');
-const captionEl = document.getElementById('caption');
-const captionText = captionEl.querySelector('span');
+const hintEl = document.getElementById('hint');
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -379,6 +378,22 @@ function buildVerge() {
 // For anyone looking out the side window: a second row of buildings behind the
 // first in the cities, and trees standing back from the open road.
 function fillBackground() {
+    // Behind the starting line the road meets a cross street, with Dallas beyond it.
+    const { p: gate, side: over } = groundFrame(0);
+    const ahead = new THREE.Vector3(over.z, 0, -over.x);
+    const yaw = Math.atan2(ahead.x, ahead.z);
+    const cross = new THREE.Mesh(new THREE.PlaneGeometry(260, 20).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x1c1c20, roughness: 0.8 }));
+    cross.position.copy(gate).addScaledVector(ahead, -10).setY(gate.y - 0.012);
+    cross.rotation.y = yaw;
+    scene.add(cross);
+    for (let row = 0; row < 3; row++) for (let i = -4; i <= 4; i++) {
+        const seed = 640 + row * 20 + i;
+        const block = LM.cityBuilding(seed * 3.1, 13 + rand(seed) * 4, 12 + row * 14 + rand(seed * 3) * (14 + row * 16), 13, { style: ['brick', 'glass', 'deco', 'condo'][Math.floor(rand(seed * 7) * 4)] });
+        block.position.copy(gate).addScaledVector(ahead, -29 - row * 26).addScaledVector(over, i * 18.5 + row * 7).setY(0);
+        block.rotation.y = yaw;
+        scene.add(block);
+    }
+
     const cities = [
         [tOf['dallas-1'] - 0.024, tOf.hodges + 0.004], [tOf['austin-1'] - 0.008, tOf['ut-1'] + 0.008], [tOf['ut-2'] - 0.002, tOf.amd + 0.004],
         [tOf['dallas-2'] - 0.01, tOf.allegro + 0.008], [tOf['austin-2'] - 0.006, tOf['austin-out'] + 0.004]
@@ -796,7 +811,6 @@ function addNewYork(t) {
     addLandmark(LM.flatiron(), t - 0.041, -1, 15, 0.95);
     addLandmark(LM.empireState(), t - 0.022, -1, 25, 0);
     addLandmark(LM.chrysler(), t - 0.015, 1, 24, 0);
-    addLandmark(LM.oneWorldTrade(), t - 0.002, -1, 26, 0.4);
     fillCity(t - 0.078, t + 0.012, 0.0056, 0, 0, 'nyc');
     let n = 0;
     for (const side of [1, -1]) {
@@ -846,8 +860,10 @@ function addHarbor() {
     // A tall screen only sees a narrow strip of river, so the boat sits farther out there.
     const [ahead, across] = innerWidth < innerHeight ? [62, 9.5] : [33, 17];
     put(partyBoat(), ahead, across, Math.PI / 2 + 0.3);
-    put(LM.farSkyline(210, 26, 620), 620, -420, Math.PI + 0.35);
-    put(LM.farSkyline(260, 16, 460), 700, 430, Math.PI - 0.35);
+    put(jerseyShore(), 600, 0);
+    put(LM.farSkyline(210, 26, 620), 640, -420);
+    put(LM.farSkyline(260, 20, 520), 650, 330);
+    put(LM.farSkyline(285, 12, 420), 670, 860);
 
     sculptures.then(({ liberty }) => {
         const statue = put(LM.libertyStatue(liberty), 128, 0);
@@ -1659,43 +1675,12 @@ function updateLook(t, p, tangent, time) {
     updatePlate(t);
 }
 
-// One quiet line per stop, there and gone as the building goes by.
-const captions = [
-    [tOf.smu - 0.007, 'SMU', '2009 \u2013 2010', 'smu'],
-    [tOf.council - 0.007, 'Dallas City Council \u00b7 Intern', '2010', 'council'],
-    [tOf.hodges - 0.007, 'Hodges Capital Management \u00b7 Intern', '2010', 'hodges'],
-    [tOf['ut-1'] - 0.011, 'University of Texas at Austin', '2010 \u2013 2014', 'ut'],
-    [tOf.anu - 0.012, 'Australian National University \u00b7 Study abroad', '2012', 'anu'],
-    [tOf.org - 0.007, 'Owner Resource Group \u00b7 Intern', '2012 \u2013 2013', 'org'],
-    [tOf.amd - 0.006, 'AMD \u00b7 Intern', '2013', 'amd'],
-    [tOf.allegro - 0.012, 'Allegro \u00b7 Implementation', '2014 \u2013 2016', 'allegro'],
-    [tOf.startup - 0.002, 'Startup attempt \u00b7 Founder', '2016 \u2013 2017', 'startup'],
-    [tOf.ghx - 0.005, 'GHX \u00b7 Sales', '2017 \u2013 2021', 'ghx'],
-    [tOf.cake - 0.011, 'Cake \u00b7 Business Development', '2021 \u2013 2022', 'cake'],
-    [tOf.imo - 0.012, 'IMO Health \u00b7 Sales', '2022 \u2013 present', 'imo']
-].map(([t, name, years, key]) => ({ t: t - 0.007, name, years, key }));
-let captionShown = null;
-let captionSince = 0;
-
 let hinting = false;
 
-function updateCaption(t, now) {
-    if (hinting && (stop.story || t > ROUTE_START + 0.004)) {
-        hinting = false;
-        captionEl.classList.remove('on');
-    }
-    // It stays while the car lingers, so there is time to tap its plus.
-    const near = captions.filter((c) => t > c.t && t < c.t + 0.018);
-    const here = stop.story || stop.cruise ? null : near[near.length - 1];
-    if (here && here !== captionShown) {
-        captionShown = here;
-        captionSince = now;
-        captionText.textContent = `${here.name}  ${here.years}`;
-        captionEl.classList.add('on', 'more');
-    } else if (captionShown && !here && (stop.story || now - captionSince > 1300)) {
-        captionEl.classList.remove('on');
-        captionShown = null; // may show again on the way back
-    }
+function updateHint(t) {
+    if (!hinting || (!stop.story && t <= ROUTE_START + 0.004)) return;
+    hinting = false;
+    hintEl.classList.remove('on');
 }
 
 let lean = 0;
@@ -1755,7 +1740,7 @@ function updateCar(t, speed, dt = 0) {
     if (look.yaw) {
         // Turn on the spot, like a head, and tip up a little toward the buildings.
         lookTarget.sub(camTarget).applyAxisAngle(UP, look.yaw);
-        lookTarget.y += lookTarget.length() * 0.09 * Math.sin(Math.min(Math.PI / 2, Math.abs(look.yaw)));
+        lookTarget.y += lookTarget.length() * 0.09 * Math.min(1, 1.35 * Math.sin(lookedAway() / 2));
         lookTarget.add(camTarget);
     }
     camera.position.copy(camTarget);
@@ -1785,18 +1770,20 @@ function updateCar(t, speed, dt = 0) {
 // Looking around. Dragging sideways turns the view off the road, and it stays there
 // until the car drives on. Left is positive.
 const look = { yaw: 0, goal: 0, rate: 0, home: false, pointer: null, x: 0, startX: 0, dragging: false };
-const MAX_LOOK = 1.62; // radians to either side; the scenery is not built to be seen from behind
 const HOME_TURN = 0.9; // radians a second, at most, on the way back to the road
 
 function lookPerPixel() {
-    return MAX_LOOK / (Math.min(window.innerWidth, 1000) * 0.72);
+    return 1.62 / (Math.min(window.innerWidth, 1000) * 0.72);
 }
 
+// All the way around, as many times as anyone likes.
 function turnLook(by) {
     look.home = false;
-    // Parked at a sign the view is already turned, so there is less left on that side.
-    look.goal = THREE.MathUtils.clamp(look.goal + by, Math.min(0, -MAX_LOOK - stop.yaw), Math.max(0, MAX_LOOK - stop.yaw));
+    look.goal += by;
 }
+
+// How far the view is from straight ahead, 0 to PI, however many turns it took.
+const lookedAway = () => Math.abs(Math.atan2(Math.sin(look.yaw), Math.cos(look.yaw)));
 
 window.addEventListener('pointerdown', (e) => {
     const onScrollbar = e.clientX >= document.documentElement.clientWidth;
@@ -1838,7 +1825,10 @@ window.addEventListener('keydown', (e) => {
 });
 
 function updateGlance(dt) {
-    if (look.home && !look.dragging) look.goal = 0;
+    if (look.home && !look.dragging) { // back the short way
+        look.yaw -= Math.round(look.yaw / (2 * Math.PI)) * 2 * Math.PI;
+        look.goal = 0;
+    }
     const off = look.goal - look.yaw;
     if (!off && !look.rate) return false;
     if (reducedMotion.matches || (Math.abs(off) < 0.0008 && Math.abs(look.rate) < 0.004)) {
@@ -1908,11 +1898,6 @@ const places = stories.map((story, index) => {
     button.addEventListener('click', () => pullOver(place));
     document.getElementById('pluses').append(button);
     return place;
-});
-
-captionEl.addEventListener('click', () => {
-    const place = captionShown && places.find((p) => p.key === captionShown.key);
-    if (place) pullOver(place);
 });
 
 function laneAt(t) {
@@ -2159,7 +2144,7 @@ const screen = new THREE.Vector3();
 const signRight = new THREE.Vector3();
 
 function updatePluses(t) {
-    finish.uniforms.uDim.value = stop.gaze * (1 - THREE.MathUtils.smoothstep(Math.abs(look.yaw), 0.05, 0.5));
+    finish.uniforms.uDim.value = stop.gaze * (1 - THREE.MathUtils.smoothstep(lookedAway(), 0.05, 0.5));
     if (stop.gaze > 0) {
         const { uFocus, uAspect } = finish.uniforms;
         uAspect.value = camera.aspect;
@@ -2442,13 +2427,13 @@ function tick(now) {
         if (!document.body.classList.contains('ready')) {
             document.body.classList.add('ready');
             if (driveT < ROUTE_START + 0.002) {
-                captionText.textContent = 'Scroll to drive. Drag sideways to look around. Tap\u00a0+ for the story.';
-                captionEl.classList.add('on');
+                hintEl.textContent = `Scroll to drive, ${window.matchMedia('(pointer: coarse)').matches ? 'swipe' : 'drag'} to look\u00a0around`;
+                hintEl.classList.add('on');
                 hinting = true;
             }
         }
     }
-    updateCaption(driveT, now);
+    updateHint(driveT);
     wasMoving = moving;
     lastT = driveT;
     requestAnimationFrame(tick);

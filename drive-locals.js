@@ -1,9 +1,9 @@
 // Two neighborhood bars: the Katy Trail Ice House in Dallas and the Commodore in
 // Charleston. Fronts face +z, meters.
 import * as THREE from 'three';
-import { Kit, guests, picture, rand } from './drive-landmarks.js?v=3';
-import { brickBox, palmetto, plate, redBrick, tanBrick } from './drive-stops.js?v=4';
-import { shadeTree } from './drive-hudson.js?v=1';
+import { Kit, guests, picture, rand } from './drive-landmarks.js?v=4';
+import { brickBox, palmetto, plate, redBrick, tanBrick } from './drive-stops.js?v=5';
+import { shadeTree } from './drive-hudson.js?v=2';
 
 const PI = Math.PI;
 const lerp = THREE.MathUtils.lerp;
