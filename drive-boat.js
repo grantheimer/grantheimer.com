@@ -1,7 +1,7 @@
 // A two-story party boat on the Hudson: a small crowd in white, glasses up.
 // The bow is +z. The side facing the pier is +x.
 import * as THREE from 'three';
-import { Kit, guests, rand } from './drive-landmarks.js?v=3';
+import { Kit, guests, rand } from './drive-landmarks.js?v=4';
 
 const PI = Math.PI;
 const DECK = 1.7;

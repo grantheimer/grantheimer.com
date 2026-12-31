@@ -2,7 +2,7 @@
 // big autumn trees and parked cars.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Kit, guests, picture, rand } from './drive-landmarks.js?v=3';
+import { Kit, guests, picture, rand } from './drive-landmarks.js?v=4';
 
 const PI = Math.PI;
 

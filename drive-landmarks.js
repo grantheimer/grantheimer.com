@@ -2036,9 +2036,10 @@ export function farSkyline(seed, count, length) {
         const w = 14 + rand(seed + i) * 18;
         const h = 14 + Math.pow(rand(seed + i * 3), 2) * 95;
         const x = (i / (count - 1) - 0.5) * length;
-        k.block(rand(seed + i * 5) > 0.5 ? 'glass' : 'deco', 0x5a6472, w, h, 14, x, -1, rand(seed + i * 7) * 40);
-        if (h > 70) k.rod('metal', 0x5a6472, [x, h, 0], [x, h + 18, 0], 0.4);
-        if (h > 60) k.ball('glow', 0xff2a1a, 0.7, x, h + 1, 0, 5, 6);
+        const z = rand(seed + i * 7) * 40;
+        k.block(rand(seed + i * 5) > 0.5 ? 'glass' : 'deco', 0x5a6472, w, h, 14, x, -1, z);
+        if (h > 70) k.rod('metal', 0x5a6472, [x, h - 2, z], [x, h + 18, z], 0.4);
+        if (h > 60) k.ball('glow', 0xff2a1a, 0.7, x, h + 1, z, 5, 6);
     }
     return k.build();
 }

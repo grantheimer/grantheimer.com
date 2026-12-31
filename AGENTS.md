@@ -31,7 +31,7 @@ The site has three views:
 - `drive-terrain.js` — the Rockies with ski runs (`rockies()` beside the road, `frontRange()` ahead of it for narrow screens), and Uluru
 - `drive-stops.js` — Czech Stop, Pon Pon, the Cloak Room, the Charleston marsh, golf cart, palmettos
 - `drive-grove.js` — Grove Street before the harbor: the corner cafe building, townhouses, autumn trees, parked cars
-- `drive-hudson.js` — the Hudson River walk either side of the pier: trees, benches, bike path, highway, apartment houses; also `shadeTree()`
+- `drive-hudson.js` — the end of the road, facing west from the West Village: river walk and West Side Highway running straight north and south, Little Island, the Whitney, the Freedom Tower downtown, New Jersey; also `shadeTree()`
 - `drive-locals.js` — the Katy Trail Ice House (Dallas) and the Commodore (Charleston), whose mirror ball runs on `discoTime`
 - `drive-boat.js` — the party boat by the Statue of Liberty
 - `drive-stories.js` — the text on each stop's card. It started as a copy of `timelineData`, so a changed fact needs editing in both
@@ -41,13 +41,13 @@ The site has three views:
 
 Positions along the route (`t`) count in steps of `UNIT` (2707) meters, so an offset of 0.01 is about 27 m however long the route is. Place things relative to `tOf`.
 
-`captions` in `drive.js` are deliberately faint and brief. `driveFailed()` in `index.html` shows the fallback when WebGL or a file fails.
+`captions` in `drive.js` are deliberately faint and brief; only the opening hint (`#caption.hint`) is meant to stand out. `driveFailed()` in `index.html` shows the fallback when WebGL or a file fails.
 
 `readScroll()` in `drive.js` gives faster scrolling more road per pixel, then moves the scrollbar to match once scrolling stops. Never move it while a finger is down: that cancels the touch. Scripted `scrollTo` calls map straight to the route.
 
 Each stop in `drive-stories.js` gets a plus on its sign (`storySigns` in `drive.js`, matched by `key`). `pullOver()` parks the car on the shoulder, turns the camera to the sign and opens the `#story` card; `driveOn()` undoes it. While `stop.story` or `stop.cruise` is set the car drives itself and `watchScroll()` replaces `readScroll()`. `aimCamera()` caps how fast the view turns (`MAX_TURN`) and `bendLimit()` slows the car for curves; never aim the camera straight at a sign, because passing it whips the view around.
 
-Dragging sideways (or a sideways trackpad swipe, or the arrow keys) turns the view: `look` in `drive.js`, applied last in `updateCar()`. `touch-action: pan-y` in `index.html` is what lets the browser tell a sideways drag from a scroll; keep it. Scrolling or pulling over turns the view back to the road. Because people can look out the side, every stretch needs ground (`buildVerge()`) and something behind the first row (`fillBackground()`).
+Dragging sideways (or a sideways trackpad swipe, or the arrow keys) turns the view: `look` in `drive.js`, applied last in `updateCar()`. `touch-action: pan-y` in `index.html` is what lets the browser tell a sideways drag from a scroll; keep it. Scrolling or pulling over turns the view back to the road. The view turns a full 360 degrees, so every stretch needs ground (`buildVerge()`), something behind the first row (`fillBackground()`), and scenery that holds up from behind.
 
 `clearings` in `drive.js` keeps filler buildings out of the way of landmarks. `horizons` holds landscapes that only show near their own city.
 

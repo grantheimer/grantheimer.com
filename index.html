@@ -130,6 +130,25 @@
             opacity: 0.62;
         }
 
+        /* The opening instruction: the one line here that should be noticed. */
+        #caption.hint {
+            bottom: max(5vh, env(safe-area-inset-bottom));
+            padding: 12px 24px;
+            border-radius: 999px;
+            background: rgba(9, 10, 16, 0.78);
+            color: #fff;
+            font-size: 19px;
+            letter-spacing: 0.02em;
+        }
+
+        #caption.on.hint {
+            opacity: 1;
+        }
+
+        @media (max-width: 480px) {
+            #caption.hint { font-size: 17px; padding: 11px 20px; }
+        }
+
         #caption.on.more {
             pointer-events: auto;
             cursor: pointer;
@@ -453,6 +472,6 @@
         }
     }
     </script>
-    <script type="module" src="./drive.js?v=121" onerror="driveFailed()"></script>
+    <script type="module" src="./drive.js?v=122" onerror="driveFailed()"></script>
 </body>
 </html>
