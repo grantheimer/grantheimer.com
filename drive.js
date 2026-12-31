@@ -8,8 +8,8 @@ import {
 } from './drive-look.js?v=2';
 import { buildCar } from './drive-car.js?v=1';
 import * as LM from './drive-landmarks.js?v=2';
-import { rockies, uluru } from './drive-terrain.js?v=2';
-import * as Stops from './drive-stops.js?v=1';
+import { frontRange, rockies, uluru } from './drive-terrain.js?v=3';
+import * as Stops from './drive-stops.js?v=2';
 
 const canvas = document.getElementById('driveCanvas');
 const soundBtn = document.getElementById('soundBtn');
@@ -328,6 +328,56 @@ function signLines(text) {
     return lines;
 }
 
+// Real logos for the signs. A sign whose logo does not load falls back to lettering.
+// Panels are lit off-white unless the brand has a version for dark backgrounds.
+const LOGOS = {
+    smu: ['smu.svg'], dallas: ['dallas.svg'], hodges: ['hodges.png'], longhorn: ['longhorn.svg', '#0b0907'],
+    ut: ['ut.svg'], anu: ['anu.svg'], org: ['org.webp'], amd: ['amd.svg', '#07080a'], ghx: ['ghx.svg'], imo: ['imo.svg']
+};
+
+async function loadLogo([file, panel = '#efe9dc']) {
+    const image = new Image();
+    image.src = `./logos/${file}`;
+    const late = new Promise((_, fail) => setTimeout(() => fail(new Error(`${file} took too long`)), 5000));
+    try {
+        await Promise.race([image.decode(), late]);
+        return { image, panel };
+    } catch (err) {
+        console.warn('Sign logo missing', err);
+        return null;
+    }
+}
+
+function makeLogoSign({ image, panel }) {
+    const aspect = image.naturalWidth / image.naturalHeight;
+    const c = document.createElement('canvas');
+    const pad = 60;
+    c.width = 1024;
+    let w = c.width - pad * 2;
+    let h = w / aspect;
+    if (h > 720) [w, h] = [720 * aspect, 720];
+    c.height = Math.round(h + pad * 2);
+    if (aspect < 1.5) c.width = Math.round(w + pad * 2);
+    const g = c.getContext('2d');
+    g.fillStyle = panel;
+    g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(image, (c.width - w) / 2, pad, w, h);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    const shape = c.width / c.height;
+    const width = Math.min(10.5, Math.sqrt(25 * shape));
+    const dark = panel !== '#efe9dc';
+    const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(width, width / shape),
+        new THREE.MeshStandardMaterial({
+            map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: dark ? 1.5 : 0.62, roughness: 0.5, side: THREE.DoubleSide
+        })
+    );
+    mesh.userData.width = width;
+    return mesh;
+}
+
 function makeSign(text, width, accent) {
     const lines = signLines(text);
     const signCanvas = document.createElement('canvas');
@@ -395,8 +445,8 @@ const PITT_LENGTH = 116;
 // Stretches kept clear so landmarks can be seen coming: [from, to, side].
 const clearings = [
     [tOf['dallas-1'] - 0.006, tOf['dallas-1'] + 0.004, 1],
-    [CZECH - 0.02, CZECH + 0.012, 1],
-    [CZECH_BACK - 0.02, CZECH_BACK + 0.012, -1],
+    [CZECH - 0.02, CZECH + 0.012, -1],
+    [CZECH_BACK - 0.02, CZECH_BACK + 0.012, 1],
     [tOf['austin-1'] - 0.016, tOf['austin-1'] + 0.02, 1],
     [tOf['ut-1'] - 0.016, tOf['ut-1'] + 0.012, 1],
     [tOf.anu + 0.003, tOf['ut-2'] - 0.003, 1],
@@ -528,7 +578,7 @@ function addPittStreet() {
         return { p, side, flat: new THREE.Vector3(tangent.x, 0, tangent.z).normalize() };
     };
     scene.add(Stops.marsh(sample, PITT_LENGTH, (material, amount) => reflection.wet(material, amount)));
-    addLandmark(Stops.golfCart(), PITT + 30 / UNIT, 1, 7.1, -Math.PI / 2 + 0.1, 1.3);
+    addLandmark(Stops.golfCart(), PITT + 38 / UNIT, 1, 7.1, -Math.PI / 2 + 0.1, 1.3);
     addPalmettoRow(PITT + 0.003, 0.0062, 7);
 
     const far = [[Stops.ravenelBridge(), 235, 175, -0.5], [Stops.lighthouse(), 215, -120, 0]];
@@ -553,7 +603,7 @@ const PLACES = {
     work: { w: 15, d: 11, offset: 16, h: 22, turn: 0, body: (n) => LM.officeTower(n, 15, 22, 11, 'glass', [0x7ad0ff, 0x7affb0, 0xff8a5a][n % 3]) }
 };
 
-function addPlace(t, sideSign, label, accent, kind) {
+function addPlace(t, sideSign, label, accent, kind, logo) {
     const spec = PLACES[kind];
     lots.push({ t, side: sideSign, half: (spec.d + 5) / 2 / UNIT });
     const group = new THREE.Group();
@@ -561,8 +611,9 @@ function addPlace(t, sideSign, label, accent, kind) {
     body.rotation.y = spec.turn ? faceRoad(sideSign, spec.turn) : 0;
     const lines = signLines(label);
     const longest = Math.max(...lines.map((line) => line.length));
-    const signW = spec.signW ?? (lines.length >= 3 ? 8.6 : longest > 16 ? 8.8 : lines.length === 2 ? 7.8 : 6.4);
-    const sign = makeSign(label, signW, accent);
+    const art = logos[logo] && makeLogoSign(logos[logo]);
+    const signW = art ? art.userData.width : spec.signW ?? (lines.length >= 3 ? 8.6 : longest > 16 ? 8.8 : lines.length === 2 ? 7.8 : 6.4);
+    const sign = art || makeSign(label, signW, accent);
     const road = sideSign;
     sign.userData.road = road;
     sign.userData.half = signW / 2;
@@ -674,6 +725,10 @@ function addMountains(t) {
         path.push({ along: q.dot(heading), across: q.dot(side) });
     }
     horizons.push({ object: scene.add(rockies({ origin: p, heading, side, path })).children.at(-1), from: t - 0.112, to: t - 0.07, gone: t + 0.16 });
+    const range = frontRange();
+    range.rotation.y = Math.atan2(-heading.x, -heading.z);
+    scene.add(range);
+    horizons.push({ object: range, from: t - 0.112, to: t - 0.07, gone: t + 0.085, ahead: heading.clone().multiplyScalar(430) });
 }
 
 function addPalmettoRow(start, step, count) {
@@ -1022,6 +1077,7 @@ function lightsBetween(a, b, every, endPad = 0) {
     for (let i = 1; i < count; i++) addStreetlight(t0 + (t1 - t0) * (i / count), i % 2 === 0 ? 1 : -1);
 }
 
+const logos = Object.fromEntries(await Promise.all(Object.entries(LOGOS).map(async ([name, spec]) => [name, await loadLogo(spec)])));
 const placeSigns = [];
 // Landscapes too big for the merged scenery. Each rises over the horizon as its city nears and sinks after.
 const horizons = [];
@@ -1059,23 +1115,23 @@ function buildWorld() {
     const dallas = { count: 6, step: 0.004, w: [12, 6], h: [8, 16], d: [10, 4], offset: 16, color: 0x2a2420, glow: 0.32, mixed: true };
     const austin = { count: 6, step: 0.004, w: [11, 5], h: [16, 36], d: [11, 4], offset: 16, color: 0x161820, glow: 0.5, mixed: true };
     const denver = { count: 5, step: 0.004, w: [10, 5], h: [12, 28], d: [10, 4], offset: 17, color: 0x1c2630, glow: 0.4, cool: true };
-    addPlace(tOf.smu + 0.014, -1, 'SMU', '#f2d7b5', 'school');
-    addPlace(tOf.council, 1, 'Dallas City Council', '#f4efe4', 'cityhall');
-    addPlace(tOf.hodges, -1, 'Hodges Capital Management', '#f7f1e4', 'bank');
-    addPlace(tOf['ut-1'], -1, 'University of Texas at Austin', '#ffb060', 'ut');
-    addPlace(tOf.anu, 1, 'The Australian National University', '#d5f6ff', 'anu');
-    addPlace(tOf['ut-2'] + 0.02, 1, 'University of Texas at Austin', '#ffb060', 'ut');
-    addPlace(tOf.org + 0.012, -1, 'Owner Resource Group', '#fff7ef', 'bank');
-    addPlace(tOf.amd, 1, 'AMD', '#d9f6ff', 'work');
+    addPlace(tOf.smu + 0.014, -1, 'SMU', '#f2d7b5', 'school', 'smu');
+    addPlace(tOf.council, 1, 'Dallas City Council', '#f4efe4', 'cityhall', 'dallas');
+    addPlace(tOf.hodges, -1, 'Hodges Capital Management', '#f7f1e4', 'bank', 'hodges');
+    addPlace(tOf['ut-1'], -1, 'University of Texas at Austin', '#ffb060', 'ut', 'longhorn');
+    addPlace(tOf.anu, 1, 'The Australian National University', '#d5f6ff', 'anu', 'anu');
+    addPlace(tOf['ut-2'] + 0.02, 1, 'University of Texas at Austin', '#ffb060', 'ut', 'ut');
+    addPlace(tOf.org + 0.012, -1, 'Owner Resource Group', '#fff7ef', 'bank', 'org');
+    addPlace(tOf.amd, 1, 'AMD', '#d9f6ff', 'work', 'amd');
     addPlace(tOf.allegro, 1, 'ALLEGRO', '#f7f1e4', 'landmark');
     addPlace(tOf.startup + 0.012, 1, 'STARTUP', '#f7f1e4', 'garage');
-    addPlace(tOf.ghx, -1, 'GHX', '#c8f5d4', 'work');
+    addPlace(tOf.ghx, -1, 'GHX', '#c8f5d4', 'work', 'ghx');
     addPlace(tOf.cake, 1, 'CAKE', '#fff7ef', 'small');
-    addPlace(tOf.imo, -1, 'IMO HEALTH', '#d9f6ff', 'work');
-    addCzechStop(CZECH, 1);
-    addCzechStop(CZECH_BACK, -1);
+    addPlace(tOf.imo, -1, 'IMO HEALTH', '#d9f6ff', 'work', 'imo');
+    addCzechStop(CZECH, -1);
+    addCzechStop(CZECH_BACK, 1);
     addLandmark(Stops.guideSign([['West', '1'], ['Austin', '102']], 'EXIT 353'), tOf.hodges + 0.013, 1, 9.6, 1.35);
-    addLandmark(Stops.guideSign([['West', '1'], ['Dallas', '78']], 'EXIT 353'), tOf.amd + 0.012, -1, 9.6, 1.35);
+    addLandmark(Stops.guideSign([['West', '1'], ['Dallas', '78']], 'EXIT 353'), tOf.amd + 0.012, 1, 9.6, 1.35);
     addBlock(tOf['dallas-1'], dallas);
     addLandmark(LM.reunionTower(), tOf['dallas-1'], 1, 15);
     addBlock(tOf['austin-1'], austin);
@@ -1293,10 +1349,12 @@ resize();
 window.addEventListener('resize', resize);
 canvas.addEventListener('webglcontextrestored', () => { needsRender = true; });
 
-function scrollProgress() {
-    const max = document.documentElement.scrollHeight - window.innerHeight;
-    if (max <= 0) return 0;
-    return Math.min(1, Math.max(0, window.scrollY / max));
+function maxScroll() {
+    return Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+}
+
+function scrollY() {
+    return Math.min(maxScroll(), Math.max(0, window.scrollY));
 }
 
 let wheelSpin = 0;
@@ -1354,10 +1412,11 @@ function updatePlate(t) {
 }
 
 function updateLook(t, p, tangent, time) {
-    for (const { object, from, to, gone } of horizons) {
+    for (const { object, from, to, gone, ahead } of horizons) {
         const up = THREE.MathUtils.smoothstep(t, from, to) * (1 - THREE.MathUtils.smoothstep(t, gone - 0.024, gone));
         object.visible = up > 0.01 && t < gone;
         object.scale.y = Math.max(0.01, up);
+        if (ahead) object.position.copy(p).addScaledVector(ahead, 1 + THREE.MathUtils.smoothstep(t, gone - 0.05, gone)).setY(-1);
     }
     const mood = moodAt(t);
     applySky(sky, mood, time);
@@ -1418,7 +1477,13 @@ const captions = [
 let captionShown = null;
 let captionSince = 0;
 
+let hinting = false;
+
 function updateCaption(t, now) {
+    if (hinting && t > ROUTE_START + 0.004) {
+        hinting = false;
+        captionEl.classList.remove('on');
+    }
     const here = captions.find((c) => t > c.t && t < c.t + 0.008);
     if (here && here !== captionShown) {
         captionShown = here;
@@ -1468,7 +1533,7 @@ function updateCar(t, speed, dt = 0) {
     const back = mobile ? 6.8 : 5.8;
     const lift = mobile ? 2.7 : 2.15;
     // Sit on the line the car just drove, and drop back a little with speed.
-    const trail = reducedMotion.matches ? 0 : speed * 1.4;
+    const trail = reducedMotion.matches ? 0 : speed * 2.4;
     const heading = frameAt(t - 3 / UNIT).tangent;
     camTarget.copy(p).addScaledVector(heading, -back - trail);
     camTarget.y += lift;
@@ -1487,7 +1552,7 @@ function updateCar(t, speed, dt = 0) {
     moon.target.updateMatrixWorld();
     aimPlaceSigns();
     const baseFov = mobile ? 70 : 52;
-    const nextFov = baseFov + speed * 4 + boost * 4;
+    const nextFov = baseFov + speed * 7 + boost * 9;
     if (Math.abs(camera.fov - nextFov) > 0.05) {
         camera.fov = nextFov;
         camera.updateProjectionMatrix();
@@ -1631,7 +1696,49 @@ function warmUp(root) {
 }
 warmUp(scene);
 
-let driveT = ROUTE_START + scrollProgress() * (ROUTE_END - ROUTE_START);
+// Scrolling faster covers more road per flick, not just the same road sooner. That
+// lets the car run ahead of the scrollbar, so once scrolling stops the page is
+// quietly moved to match; nothing on it moves, since the canvas is fixed.
+// Dragging the scrollbar, or a restored position, maps straight to the route.
+const ROUTE = ROUTE_END - ROUTE_START;
+const scrolling = { gesture: false, touching: false, y: scrollY(), rate: 0, still: 0 };
+let target = ROUTE_START + scrolling.y / maxScroll() * ROUTE;
+const SCROLL_KEYS = new Set([' ', 'ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End']);
+window.addEventListener('wheel', () => { scrolling.gesture = true; }, { passive: true });
+window.addEventListener('keydown', (e) => { if (SCROLL_KEYS.has(e.key)) scrolling.gesture = true; });
+window.addEventListener('mousedown', () => { scrolling.gesture = false; });
+for (const type of ['touchstart', 'touchend', 'touchcancel']) {
+    window.addEventListener(type, (e) => {
+        scrolling.gesture = true;
+        scrolling.touching = e.touches.length > 0;
+        scrolling.still = performance.now();
+    }, { passive: true });
+}
+
+function readScroll(now, dt) {
+    const y = scrollY();
+    const moved = y - scrolling.y;
+    scrolling.y = y;
+    const screens = dt > 0 ? Math.abs(moved) / window.innerHeight / dt : 0;
+    scrolling.rate += (screens - scrolling.rate) * (1 - Math.exp(-dt * 9));
+    if (reducedMotion.matches || !scrolling.gesture) {
+        if (moved) target = ROUTE_START + y / maxScroll() * ROUTE;
+        return;
+    }
+    if (moved) {
+        const gain = 0.85 + 1.25 * THREE.MathUtils.smoothstep(scrolling.rate, 0.7, 4.5);
+        target = THREE.MathUtils.clamp(target + moved / maxScroll() * ROUTE * gain, ROUTE_START, ROUTE_END);
+        scrolling.still = now;
+    } else if (!scrolling.touching && now - scrolling.still > 180) {
+        const match = (target - ROUTE_START) / ROUTE * maxScroll();
+        if (Math.abs(match - y) > 1.5) {
+            window.scrollTo({ top: match, behavior: 'instant' });
+            scrolling.y = scrollY();
+        }
+    }
+}
+
+let driveT = target;
 let wasMoving = false;
 let restingSince = 0;
 let skipped = false;
@@ -1643,11 +1750,12 @@ function tick(now) {
     lastNow = now;
 
     // Ease toward the scroll position so wheel clicks become continuous motion.
-    const target = ROUTE_START + scrollProgress() * (ROUTE_END - ROUTE_START);
-    driveT += (target - driveT) * (reducedMotion.matches ? 1 : 1 - Math.exp(-dt * 7));
+    readScroll(now, dt);
+    driveT += (target - driveT) * (reducedMotion.matches ? 1 : 1 - Math.exp(-dt * 5.5));
     if (Math.abs(target - driveT) < 1e-6) driveT = target;
 
-    const rawSpeed = dt > 0 ? Math.min(1, Math.abs(driveT - lastT) / dt / 0.045) : 0;
+    // 0 parked, 0.3 cruising at 50 m/s, 0.8 at 220, never quite 1.
+    const rawSpeed = dt > 0 ? 1 - Math.exp(-Math.abs(driveT - lastT) * UNIT / dt / 135) : 0;
     smoothedSpeed += (rawSpeed - smoothedSpeed) * (1 - Math.exp(-dt * (rawSpeed < smoothedSpeed ? 9 : 8)));
     if (rawSpeed === 0 && smoothedSpeed < 0.001) smoothedSpeed = 0;
     updateAudio(smoothedSpeed, false);
@@ -1670,7 +1778,14 @@ function tick(now) {
             return;
         }
         if (moving && wasMoving) adaptQuality(frameMs);
-        document.body.classList.add('ready');
+        if (!document.body.classList.contains('ready')) {
+            document.body.classList.add('ready');
+            if (driveT < ROUTE_START + 0.002) {
+                captionEl.textContent = 'Scroll to drive. Scroll faster to speed up.';
+                captionEl.classList.add('on');
+                hinting = true;
+            }
+        }
     }
     updateCaption(driveT, now);
     wasMoving = moving;

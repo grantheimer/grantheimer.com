@@ -637,8 +637,8 @@ export function guideSign(lines, exit) {
 // A beach-town cart: rounded cowl, cream seats, surfboard on the roof. Drives toward +z.
 export function golfCart() {
     const k = new Kit(341);
-    const paint = 0x7cc4b8;
-    const cream = 0xf0e2c4;
+    const paint = 0xe9e6dc;
+    const cream = 0xb89c74;
     const profile = (material, color, points, width, bevel = 0.05) => {
         const shape = new THREE.Shape();
         shape.moveTo(...points[0]);
@@ -663,43 +663,62 @@ export function golfCart() {
         // Canopy struts, grab rails and armrests.
         k.rod('metal', 0x202226, [s * 0.53, 0.98, 0.72], [s * 0.53, 1.86, 0.42], 0.02);
         k.rod('metal', 0x202226, [s * 0.53, 0.7, -0.52], [s * 0.53, 1.86, -0.62], 0.02);
-        k.rod('metal', 0x202226, [s * 0.53, 0.6, -1.2], [s * 0.53, 1.86, -1.1], 0.02);
         k.rod('metal', 0x202226, [s * 0.56, 0.96, -0.06], [s * 0.56, 0.96, -0.44], 0.024);
         k.rod('metal', 0x202226, [s * 0.56, 0.74, -0.06], [s * 0.56, 0.96, -0.06], 0.02);
     }
-    // Rolled seat cushions, front pair and a bench facing back.
+    // Bench seat and backrest.
     const cushion = (y, z, rx, h, len) => k.add('patio', cream, new THREE.CapsuleGeometry(h, len, 5, 12).rotateZ(PI / 2).scale(1, 0.62, 1.5).rotateX(rx).translate(0, y, z));
     cushion(0.79, -0.22, 0, 0.15, 0.74);
     cushion(1.08, -0.5, 1.35, 0.15, 0.74);
-    cushion(0.79, -0.96, 0, 0.14, 0.74);
-    cushion(1.06, -0.68, 1.75, 0.13, 0.74);
-    for (const x of [-0.18, 0.18]) k.box('patio', 0x7cc4b8, 0.012, 0.012, 0.42, x, 0.875, -0.22);
-    k.box('patio', 0x202226, 1.0, 0.05, 0.4, 0, 0.3, -1.42);
+    for (const x of [-0.18, 0.18]) k.box('patio', 0x8a7250, 0.012, 0.012, 0.42, x, 0.875, -0.22);
     // Roof with a soft edge, fold-down windshield frame, wheel, mirror.
     profile('patio', 0xf8f4ea, [[-1.28, 1.86], [-1.22, 1.92], [-0.2, 1.97], [0.62, 1.93], [0.74, 1.88], [0.72, 1.85]], 1.26, 0.04);
     for (const y of [1.36, 1.84]) k.rod('metal', 0x202226, [-0.52, y, 0.72 - (y - 0.98) * 0.34], [0.52, y, 0.72 - (y - 0.98) * 0.34], 0.018);
     k.add('patio', 0x16171a, new THREE.TorusGeometry(0.165, 0.017, 8, 24).rotateX(-0.75).translate(0.25, 1.1, 0.42));
     k.rod('metal', 0x202226, [0.25, 0.9, 0.62], [0.25, 1.1, 0.42], 0.02);
     k.box('metal', 0xc8ccd2, 0.24, 0.07, 0.03, 0, 1.76, 0.42);
-    // Surfboard on top, cooler and towels on the back seat, rods in the holder.
-    const board = new THREE.SphereGeometry(1, 24, 10).scale(0.27, 0.035, 1.28);
-    k.add('patio', 0xff8a5a, board.translate(0.12, 2.06, -0.24));
-    k.add('patio', 0xfdf6e6, new THREE.SphereGeometry(1, 20, 8).scale(0.05, 0.038, 1.24).translate(0.12, 2.063, -0.24));
-    for (const z of [-0.8, 0.3]) k.box('patio', 0x202226, 0.66, 0.03, 0.05, 0.12, 2.08, z);
-    k.box('patio', 0x2a6aa0, 0.46, 0.28, 0.32, -0.22, 0.88, -1.0);
-    k.box('patio', 0xf8f8f4, 0.48, 0.07, 0.34, -0.22, 1.16, -1.0);
-    for (const [i, c] of [0xf08a6a, 0xf8e08a, 0x7ab8d8].entries()) k.box('patio', c, 0.36, 0.06, 0.28, 0.26, 0.88 + i * 0.06, -0.98);
-    for (const x of [0.46, 0.52]) k.rod('metal', 0x8a6a3a, [x, 0.5, -1.3], [x + 0.06, 2.9, -1.62], 0.01, 1, 4);
-    k.box('patio', 0xf8f8f4, 0.3, 0.15, 0.02, 0, 0.5, -1.34);
-    // Bulbs strung around the canopy, because of course.
-    for (let i = 0; i < 22; i++) {
-        const s = i % 2 ? 1 : -1;
-        k.ball('glow', 0xffb050, 0.022, s * 0.61, 1.81 - (Math.floor(i / 2) % 2) * 0.03, 0.64 - Math.floor(i / 2) * 0.18, 5, 6);
-    }
+    // Bag well behind the seat: a footing, a strap bar, and two bags mid-round.
+    k.box('patio', 0x18191c, 1.0, 0.07, 0.36, 0, 0.36, -1.44);
+    for (const s of [-1, 1]) k.rod('metal', 0x202226, [s * 0.46, 0.68, -1.18], [s * 0.46, 1.02, -1.27], 0.018);
+    k.rod('metal', 0x202226, [-0.46, 1.02, -1.27], [0.46, 1.02, -1.27], 0.018);
+    golfBag(k, -0.25, 0.43, -1.47, 0x1d3a5c, 0xf2efe6, 3);
+    golfBag(k, 0.25, 0.43, -1.47, 0x20242a, 0xb8342a, 8);
+    // Scorecard on the wheel, sand bottle by the seat.
+    k.box('patio', 0xfaf8f0, 0.13, 0.01, 0.1, 0.25, 1.115, 0.42, [0.75, 0, 0]);
+    k.cyl('patio', 0x3a6a3c, 0.05, 0.05, 0.24, 0.6, 0.62, -0.58, 10);
     const { sitter } = guests(k);
     k.at(0.25, 0.32, -0.26, 0, () => sitter(19, () => {}, 1));
     k.at(-0.26, 0.32, -0.26, 0.15, () => sitter(27, () => {}, 2));
     return k.build();
+}
+
+// Stand bag with a full set: irons fanned at the front, headcovers on the woods.
+function golfBag(k, x, y, z, color, trim, seed) {
+    k.at(x, y, z, 0, () => {
+        k.origin.multiply(new THREE.Matrix4().makeRotationX(0.13));
+        k.cyl('patio', color, 0.125, 0.145, 0.76, 0, 0.03, 0, 16);
+        k.cyl('patio', 0x121316, 0.135, 0.13, 0.06, 0, 0, 0, 16);
+        k.cyl('patio', trim, 0.15, 0.152, 0.07, 0, 0.73, 0, 16);
+        k.cyl('patio', 0x08090a, 0.125, 0.125, 0.01, 0, 0.8, 0, 16);
+        k.box('patio', color, 0.2, 0.34, 0.09, 0, 0.1, -0.15);
+        k.box('patio', trim, 0.205, 0.014, 0.095, 0, 0.36, -0.15);
+        k.box('patio', color, 0.17, 0.17, 0.07, 0, 0.5, -0.155);
+        k.box('patio', trim, 0.012, 0.6, 0.02, 0.1, 0.09, -0.13);
+        k.add('patio', 0x121316, new THREE.TorusGeometry(0.2, 0.018, 6, 18, PI).rotateZ(-PI / 2).rotateY(0.5).translate(0.1, 0.42, -0.05));
+        for (let i = 0; i < 7; i++) {
+            const a = (i / 6 - 0.5) * 2.3;
+            const [cx, cz] = [Math.sin(a) * 0.1, -0.02 - Math.cos(a) * 0.075];
+            const h = 0.92 + rand(seed + i) * 0.09;
+            k.rod('metal', 0xc4c8cc, [cx, 0.78, cz], [cx * 1.15, h, cz * 1.1], 0.008, 1, 5);
+            k.box('metal', 0xd8dce0, 0.075, 0.05, 0.02, cx * 1.15 + 0.022, h - 0.01, cz * 1.1, [0, a * 0.6, 0.35]);
+        }
+        [[-0.07, 1.16, trim], [0.02, 1.2, 0x16171a], [0.09, 1.11, color]].forEach(([cx, h, cover]) => {
+            k.rod('metal', 0x2a2c30, [cx * 0.8, 0.78, 0.05], [cx, h, 0.06], 0.009, 1, 5);
+            k.add('patio', cover, new THREE.SphereGeometry(0.062, 12, 9).scale(0.95, 1.05, 1.3).translate(cx, h, 0.05));
+            k.cyl('patio', cover, 0.024, 0.04, 0.13, cx, h - 0.16, 0.055, 10);
+            k.cyl('patio', 0xf2efe6, 0.034, 0.038, 0.022, cx, h - 0.09, 0.055, 10);
+        });
+    });
 }
 
 // Sabal palmetto: old leaf boots down the trunk, a round head of arching fan leaves.
