@@ -108,7 +108,8 @@
             inset: 0;
             z-index: 4;
             display: grid;
-            place-items: center;
+            place-content: center;
+            justify-items: center;
             background: #07090e;
             transition: opacity 0.9s ease, visibility 0s linear 0.9s;
         }
@@ -120,7 +121,7 @@
 
         #loader div {
             width: 132px;
-            height: 34px;
+            height: 4px;
             position: relative;
         }
 
@@ -139,15 +140,16 @@
             right: 0;
         }
 
-        #loader span {
-            position: absolute;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            color: #a8a196;
-            font: 12px/1 Georgia, 'Times New Roman', serif;
-            letter-spacing: 0.08em;
+        #loader p {
+            margin: 26px 0 0;
+            color: #f0eade;
+            font: 18px/1.6 Georgia, 'Times New Roman', serif;
             text-align: center;
+        }
+
+        #loader span {
+            color: #a8a196;
+            font-size: 14px;
         }
 
         @keyframes idle {
@@ -204,7 +206,7 @@
     </button>
     <div id="driveScroll"></div>
     <p id="caption" aria-hidden="true"></p>
-    <div id="loader" role="status"><div><i></i><i></i><span>Starting up</span></div></div>
+    <div id="loader" role="status"><div><i></i><i></i></div><p>Loading the drive…<br><span>This takes a few seconds</span></p></div>
     <div id="fallback" hidden><p>This drive needs 3D graphics, and they couldn’t start here. <a href="/timeline">See the timeline instead</a>.</p></div>
     <noscript><style>#loader { display: none; }</style><p style="color:#f5f0e6;text-align:center;padding-top:40vh">This drive needs JavaScript.</p></noscript>
     <script>
@@ -225,6 +227,6 @@
         }
     }
     </script>
-    <script type="module" src="./drive.js?v=113" onerror="driveFailed()"></script>
+    <script type="module" src="./drive.js?v=114" onerror="driveFailed()"></script>
 </body>
 </html>

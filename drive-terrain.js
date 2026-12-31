@@ -35,6 +35,7 @@ function ridged(x, y) {
 }
 
 const NOISE_GLSL = `
+    float smooth01(float x) { return smoothstep(0.0, 1.0, x); }
     float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
     float vnoise(vec2 p) {
         vec2 i = floor(p), f = fract(p);
@@ -58,6 +59,71 @@ function surface(material, color, glow) {
     return material;
 }
 
+// The Front Range straight ahead, for screens too narrow to show the valley walls.
+// drive.js keeps it a fixed way down the road, like the sky, so it is built around
+// its own origin: x across the view, +z toward the car. The dip is over the road.
+export function frontRange() {
+    const [W, D] = [620, 210];
+    const height = (x, z) => {
+        const rise = smooth(-z, 0, 165);
+        const crest = ridged(x * 0.0088 + 4.6, z * 0.011 + 2.3);
+        const peaks = Math.exp(-Math.pow((x + 92) / 74, 2)) + 0.86 * Math.exp(-Math.pow((x - 104) / 66, 2)) + 0.34 + 0.3 * smooth(Math.abs(x), 170, 330);
+        const ends = 1 - smooth(Math.abs(x), W - 160, W);
+        return ends * (rise * (18 + peaks * (62 + 125 * crest)) + smooth(-z, 0, 40) * 9 * noise(x * 0.04, z * 0.04)) - 0.5;
+    };
+    const canvas = document.createElement('canvas');
+    canvas.width = 2048;
+    canvas.height = 512;
+    const g = canvas.getContext('2d');
+    const at = (x, z) => [(x + W) / (2 * W) * 2048, (1 + z / D) * 512];
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, 2048, 512);
+    g.globalCompositeOperation = 'lighter';
+    g.lineCap = g.lineJoin = 'round';
+    for (const [top, spread] of [[-92, 30], [104, 26]]) for (const r of [-1, 0, 1]) {
+        const run = [];
+        for (let i = 0; i <= 40; i++) {
+            const t = i / 40;
+            run.push(at(top + r * (4 + spread * Math.pow(t, 1.2)) + Math.sin(t * 8 + r * 2 + top) * 5 * t, lerp(-158, -10, t)));
+        }
+        g.strokeStyle = '#f00';
+        g.lineWidth = 10;
+        g.beginPath();
+        run.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+        g.stroke();
+        for (let i = 2; i < run.length; i += 4) {
+            const [x, y] = run[i];
+            const pool = g.createRadialGradient(x, y, 0, x, y, 17);
+            pool.addColorStop(0, 'rgba(0,255,0,1)');
+            pool.addColorStop(1, 'rgba(0,255,0,0)');
+            g.fillStyle = pool;
+            g.fillRect(x - 17, y - 17, 34, 34);
+        }
+    }
+    const geo = new THREE.PlaneGeometry(W * 2, D, 300, 70).rotateX(-PI / 2).translate(0, 0, -D / 2);
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), p.getZ(i)));
+    geo.computeVertexNormals();
+    const mask = new THREE.CanvasTexture(canvas);
+    mask.anisotropy = 8;
+    return new THREE.Mesh(geo, surface(
+        // Fog would swallow it at this distance; the haze is mixed in below instead.
+        new THREE.MeshStandardMaterial({ roughness: 0.9, emissive: 0xffffff, emissiveMap: mask, fog: false }),
+        `vec2 run = texture2D(emissiveMap, vEmissiveMapUv).rg;
+        float grain = fbm(vLocal.xz * 0.11);
+        float fine = fbm(vLocal.xz * 0.42 + vLocal.y * 0.2);
+        vec3 rock = mix(vec3(0.06, 0.07, 0.1), vec3(0.2, 0.21, 0.26), fine);
+        float snow = smoothstep(0.4, 0.6, vFace.y + (grain - 0.5) * 0.4 + (fine - 0.5) * 0.25 + smooth01(vLocal.y / 130.0) * 0.12);
+        vec3 ground = mix(rock, vec3(0.72, 0.82, 0.95) * (0.8 + 0.25 * fine), snow);
+        float trees = smoothstep(0.42, 0.55, fbm(vLocal.xz * 0.07 + 7.0)) * (1.0 - smoothstep(38.0, 66.0, vLocal.y + grain * 26.0));
+        ground = mix(ground, vec3(0.025, 0.05, 0.06), trees * 0.85);
+        ground = mix(ground, vec3(0.9, 0.95, 1.0), smoothstep(0.25, 0.6, run.r));
+        diffuseColor.rgb = ground;`,
+        `totalEmissiveRadiance = ground * (vec3(0.07, 0.1, 0.17) + run.g * vec3(0.85, 0.95, 1.1) * run.r);
+        totalEmissiveRadiance = mix(vec3(0.03, 0.07, 0.13), totalEmissiveRadiance, 0.45 + 0.55 * smooth01(vLocal.y / 55.0));`
+    ));
+}
+
 // path: road points as { along, across } measured from the origin; heading and side are unit vectors.
 export function rockies({ origin, heading, side, path }) {
     const group = new THREE.Group();
@@ -69,7 +135,8 @@ export function rockies({ origin, heading, side, path }) {
         return lerp(p.across, q.across, THREE.MathUtils.clamp((a - p.along) / (q.along - p.along || 1), 0, 1));
     };
     const place = (s, a, d, y) => {
-        const b = roadAt(a) + s * d;
+        // Pulled in toward the road, so the peaks still show on a narrow phone screen.
+        const b = roadAt(a) + s * (36 + (d - 36) * 0.58);
         return [origin.x + heading.x * a + side.x * b, y, origin.z + heading.z * a + side.z * b];
     };
     const height = (s, a, d) => {
