@@ -4,13 +4,13 @@ This file provides guidance to coding agents when working with code in this repo
 
 ## Overview
 
-This is Grant Heimer's personal website (grantheimer.com). Home and timeline live in a **single `index.html` file** with all CSS and JavaScript embedded. The night drive lives in `drive.html` and the `drive*.js` modules. No build system or package manager. Deployed on Vercel; `vercel.json` rewrites `/timeline` to `index.html` and `/drive` to `drive.html`.
+This is Grant Heimer's personal website (grantheimer.com). The night drive is the homepage: `index.html` and the `drive*.js` modules. The plain About page and the timeline live in a **single `about.html` file** with all CSS and JavaScript embedded. No build system or package manager. Deployed on Vercel; `vercel.json` rewrites `/about` and `/timeline` to `about.html` and redirects the old `/drive` to `/`.
 
 ## Development
 
-Open `index.html` directly in a browser to preview. No build step required.
+Open `about.html` directly in a browser to preview it. The drive uses modules, so it needs a local web server. No build step required.
 
-Run tests by opening `timeline-tests.html` in a browser — it loads `index.html` in a hidden iframe and tests the timeline's core JS functions.
+Run tests by opening `timeline-tests.html` in a browser — it loads `about.html` in a hidden iframe and tests the timeline's core JS functions.
 
 Deploy: push to `main` on GitHub; Vercel auto-deploys in ~30 seconds.
 
@@ -18,9 +18,9 @@ Deploy: push to `main` on GitHub; Vercel auto-deploys in ~30 seconds.
 
 The site has three views:
 
-- **Home page** (`#homePage`) — clean white minimal bio. Shown by default at `/`. Nav is Home | Drive.
-- **Timeline page** (`#timelinePage`) — dark navy animated timeline. Shown at `/timeline`. The home nav no longer links here.
-- **Drive page** (`drive.html`) — scroll-driven night chase. Shown at `/drive`.
+- **About page** (`#homePage` in `about.html`) — clean white minimal bio. Shown at `/about`. Nav is About | Drive.
+- **Timeline page** (`#timelinePage`) — dark navy animated timeline. Shown at `/timeline`. The About nav does not link here.
+- **Drive page** (`index.html`) — scroll-driven night chase. The homepage, `/`.
 
 ### Drive files
 
@@ -30,14 +30,15 @@ The site has three views:
 - `drive-landmarks.js` — the `Kit` builder, everyday buildings, every landmark, Bar Pisellino and its guests
 - `drive-terrain.js` — the Rockies with ski runs (`rockies()` beside the road, `frontRange()` ahead of it for narrow screens), and Uluru
 - `drive-stops.js` — Czech Stop, Pon Pon, the Cloak Room, the Charleston marsh, golf cart, palmettos
+- `drive-grove.js` — Grove Street before the harbor: the corner cafe building, townhouses, autumn trees, parked cars
 - `drive-stories.js` — the text on each stop's card. It started as a copy of `timelineData`, so a changed fact needs editing in both
-- `vendor/three-0.170.0/` — three.js, unmodified, from the npm package; loaded through the import map in `drive.html`
+- `vendor/three-0.170.0/` — three.js, unmodified, from the npm package; loaded through the import map in `index.html`
 - `logos/` — sign logos from each organization's site or Wikipedia. Listed in `LOGOS` in `drive.js`; a missing file falls back to lettering
 - `drive-sculptures.bin` — the Statue of Liberty and kangaroo meshes, baked by `node tools/bake-sculptures.mjs`
 
 Positions along the route (`t`) count in steps of `UNIT` (2707) meters, so an offset of 0.01 is about 27 m however long the route is. Place things relative to `tOf`.
 
-`captions` in `drive.js` are deliberately faint and brief. `driveFailed()` in `drive.html` shows the fallback when WebGL or a file fails.
+`captions` in `drive.js` are deliberately faint and brief. `driveFailed()` in `index.html` shows the fallback when WebGL or a file fails.
 
 `readScroll()` in `drive.js` gives faster scrolling more road per pixel, then moves the scrollbar to match once scrolling stops. Never move it while a finger is down: that cancels the touch. Scripted `scrollTo` calls map straight to the route.
 
@@ -51,8 +52,9 @@ Each stop in `drive-stories.js` gets a plus on its sign (`storySigns` in `drive.
 - Never toggle a light's visibility or add lights while driving: three.js recompiles every shader and the page freezes. Change `intensity` instead.
 - Keep `samples` low on the composer's buffers at high pixel density; 4x took half of every frame on a Retina screen. Measure at device pixel ratio 2, not 1.
 - Avoid `transmission` materials; they draw the whole scene a second time.
-- Bump the `?v=` number on `drive.js` in `drive.html` when `drive.js` changes. The other modules and the `.bin` file have their own `?v=` where they are imported; `drive-landmarks.js` is imported in three places (`drive.js`, `drive-terrain.js`, `drive-stops.js`) that must match.
+- Bump the `?v=` number on `drive.js` in `index.html` when `drive.js` changes. The other modules and the `.bin` file have their own `?v=` where they are imported; `drive-landmarks.js` is imported in four places (`drive.js`, `drive-terrain.js`, `drive-stops.js`, `drive-grove.js`) that must match.
 - `warmUp()` compiles shaders and uploads textures before the first frame. Keep it, or the drive stutters as new things come into view.
+- The `#loader` in `index.html` animates only `transform` and `opacity`, so it keeps moving while the main thread builds the world.
 
 `showHome()` / `showTimeline()` swap CSS classes and use `history.pushState` for URL updates.
 

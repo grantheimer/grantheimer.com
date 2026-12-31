@@ -4,25 +4,25 @@ Current description of grantheimer.com. The site is built. This file records wha
 
 ## Overview
 
-Two views live in one `index.html` file. JavaScript swaps them; there is no separate About page.
+The homepage (`/`) is the night drive, in `index.html` and `drive*.js`; see `AGENTS.md`. Two more views live in one `about.html` file. JavaScript swaps them.
 
-- **Home** (`#homePage`) is the default at `/`. White, minimal bio: current role, past roles, and social links.
+- **About** (`#homePage`) is at `/about`. White, minimal bio: current role, past roles, and social links.
 - **Timeline** (`#timelinePage`) is at `/timeline`. Dark navy page with a three-column sticky timeline. The nav label is "Timeline (fun)".
 
-`showHome()` and `showTimeline()` toggle CSS classes and call `history.pushState`. `vercel.json` rewrites `/timeline` to `index.html`. On load, `/timeline` opens the timeline; every other path opens home.
+`showHome()` and `showTimeline()` toggle CSS classes and call `history.pushState`. `vercel.json` rewrites `/about` and `/timeline` to `about.html`, and redirects the old `/drive` to `/`. On load, `/timeline` opens the timeline; `/about` opens the bio.
 
-## Home page
+## About page
 
 White background, Newsreader type, dark gray text. Content is static HTML in `#homePage`, not `timelineData`.
 
-- Nav: Home | Timeline (fun)
+- Nav: About | Drive
 - Name: Grant Heimer
 - Currently: sales at IMO Health, living in New York City
 - Past: roles, UT-Austin, Longhorn Entrepreneurship Agency, and cities lived in
 - Social: LinkedIn, Facebook, Instagram, Twitter
 - Year line: 2026
 
-There is no footer on the home page.
+There is no footer on the About page.
 
 ## Timeline layout
 
@@ -105,8 +105,8 @@ Clicking a node opens a modal with the title and description. Dates are stored b
 
 ## Technical notes
 
-- One HTML file. CSS and JavaScript are embedded. The only external request is Google Fonts (Newsreader).
-- Open `index.html` in a browser to preview. No build step.
-- `timeline-tests.html` loads `index.html` in a hidden iframe and tests timeline date and layout functions.
+- `about.html` is one file with CSS and JavaScript embedded. Its only external request is Google Fonts (Newsreader).
+- Open `about.html` in a browser to preview. No build step.
+- `timeline-tests.html` loads `about.html` in a hidden iframe and tests timeline date and layout functions.
 - Deploy by pushing `main`. Vercel redeploys in about 30 seconds.
 - Agent guidance for layout and edits lives in `AGENTS.md`.

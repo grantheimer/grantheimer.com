@@ -1,6 +1,9 @@
 {
+  "redirects": [
+    { "source": "/drive", "destination": "/", "permanent": false }
+  ],
   "rewrites": [
-    { "source": "/timeline", "destination": "/index.html" },
-    { "source": "/drive", "destination": "/drive.html" }
+    { "source": "/about", "destination": "/about.html" },
+    { "source": "/timeline", "destination": "/about.html" }
   ]
 }

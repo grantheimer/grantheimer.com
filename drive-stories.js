@@ -1,5 +1,5 @@
 // What the card says at each stop, in route order. The text started as a copy of the
-// timeline in index.html; edit it here to say more on the drive.
+// timeline in about.html; edit it here to say more on the drive.
 export const stories = [
     { key: 'dallas-1', name: 'Dallas, TX', years: 'January 2009 – August 2010', text: 'I grew up in Dallas, TX, and spent my freshman year of college at SMU.' },
     { key: 'smu', name: 'SMU', years: 'May 2009 – August 2010', text: 'Attended SMU in the BBA Scholars Program as a freshman before transferring to UT-Austin.' },
@@ -13,7 +13,7 @@ export const stories = [
     { key: 'dallas-2', name: 'Dallas, TX', years: 'July 2014 – October 2016', text: 'When I graduated from UT-Austin, I moved to Dallas for my first corporate job.' },
     { key: 'allegro', name: 'Allegro', role: 'Implementation', years: 'July 2014 – December 2016', text: 'My first job out of college was in software implementation for Allegro Development, an energy trading risk management software company.' },
     { key: 'denver', name: 'Denver, CO', years: 'October 2016 – December 2018', text: 'Decided I wanted to live outside of Texas so I moved to Denver, CO., and took up snowboarding.' },
-    { key: 'startup', name: 'Startup attempt', role: 'Founder', years: 'December 2016 – June 2017', text: 'I quit my job at Allegro in a moonshot attempt to start a company. When it failed, I decided I wanted to learn how to sell.' },
+    { key: 'startup', zoom: 13, name: 'Startup attempt', role: 'Founder', years: 'December 2016 – June 2017', text: 'I quit my job at Allegro in a moonshot attempt to start a company. When it failed, I decided I wanted to learn how to sell.' },
     { key: 'ghx', name: 'GHX', role: 'Sales', years: 'June 2017 – July 2021', text: 'Joined GHX while living in Denver, and learned how to sell. I was the top seller of the Market Intelligence data solution.' },
     { key: 'charleston', name: 'Charleston, SC', years: 'December 2018 – January 2020', text: 'I could work remotely at GHX and wanted to try living in Charleston. Very fun place, but a little slow for me.' },
     { key: 'austin-2', name: 'Austin, TX', years: 'January 2020 – January 2026', text: 'Moved back to Austin, where I’d anticipated moving back to one day after graduating from college there.' },

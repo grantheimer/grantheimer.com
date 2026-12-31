@@ -1,7 +1,7 @@
 // Particular places along the way: the Czech Stop, Pon Pon, the Cloak Room, and the
 // Charleston marsh with its golf cart. Fronts face +z, meters.
 import * as THREE from 'three';
-import { Kit, archWindow, guests, picture, portico, rand } from './drive-landmarks.js?v=2';
+import { Kit, archWindow, guests, picture, portico, rand } from './drive-landmarks.js?v=3';
 
 const PI = Math.PI;
 const lerp = THREE.MathUtils.lerp;
