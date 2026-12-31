@@ -480,6 +480,27 @@ export function createSnow(count = 1400) {
 
 // ---------------------------------------------------------------- final film pass
 
+// One invalid pixel (a division by zero somewhere in the scene) would be smeared over the
+// whole screen by the bloom and turn it black, and phones produce them where computers
+// don't. The test reads the raw bits because compilers optimize isnan() away.
+const CLEAN = `
+    bool broken(vec3 c) { return any(equal(floatBitsToUint(c) & uvec3(0x7f800000u), uvec3(0x7f800000u))); }
+    vec3 clean(sampler2D map, vec2 at) {
+        vec3 c = texture2D(map, at).rgb;
+        if (broken(c)) c = texture2D(map, at + vec2(0.004, 0.002)).rgb; // borrow from next door
+        return broken(c) ? vec3(0.0) : clamp(c, 0.0, 1000.0);
+    }`;
+
+export function guardBloom(bloom) {
+    const material = bloom.materialHighPassFilter;
+    const shader = material.fragmentShader
+        .replace('void main()', `${CLEAN}\nvoid main()`)
+        .replace('texture2D( tDiffuse, vUv )', 'vec4(clean(tDiffuse, vUv), 1.0)');
+    if (!shader.includes('vec4(clean(')) throw new Error('The bloom shader changed: guardBloom() needs updating.');
+    material.fragmentShader = shader;
+    return bloom;
+}
+
 export function createFinish() {
     return new ShaderPass(new THREE.ShaderMaterial({
         toneMapped: false,
@@ -503,6 +524,7 @@ export function createFinish() {
             uniform vec3 uTint;
             uniform float uDim, uAspect;
             uniform vec4 uFocus;
+            ${CLEAN}
             float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
             vec3 aces(vec3 v) {
                 v = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * v;
@@ -520,15 +542,15 @@ export function createFinish() {
                     col = vec3(0.0);
                     for (int i = 0; i < 8; i++) {
                         float k = 1.0 - pull * (float(i) + n) / 8.0;
-                        col += texture2D(tDiffuse, c * k + vec2(0.5, 0.56)).rgb;
+                        col += clean(tDiffuse, c * k + vec2(0.5, 0.56));
                     }
                     col /= 8.0;
                 } else {
-                    col = texture2D(tDiffuse, vUv).rgb;
+                    col = clean(tDiffuse, vUv);
                 }
                 float fringe = edge * (0.0035 + uRush * 0.008);
-                col.r = mix(col.r, texture2D(tDiffuse, vUv - c * fringe).r, 0.5);
-                col.b = mix(col.b, texture2D(tDiffuse, vUv + c * fringe).b, 0.5);
+                col.r = mix(col.r, clean(tDiffuse, vUv - c * fringe).r, 0.5);
+                col.b = mix(col.b, clean(tDiffuse, vUv + c * fringe).b, 0.5);
 
                 col = aces(col * uExposure / 0.6);
                 col = clamp(col, 0.0, 1.0);
