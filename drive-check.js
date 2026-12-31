@@ -28,7 +28,7 @@ export function report({ THREE, renderer, scene, camera, composer, at }) {
             `position ${at().toFixed(3)}`,
             `bad pixels ${broken}, empty pixels ${dark} of ${w * h}`,
             `graphics error ${glError}, then ${gl.getError()}`,
-            `screen ${innerWidth}x${innerHeight} at ${devicePixelRatio}, drawn ${composer.renderTarget1.width}x${composer.renderTarget1.height}`,
+            `screen ${innerWidth}x${innerHeight} at ${devicePixelRatio}, drawn ${composer.readBuffer.width}x${composer.readBuffer.height}, smoothing ${composer.readBuffer.samples}`,
             `shapes ${renderer.info.memory.geometries}, pictures ${renderer.info.memory.textures}`,
             info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '',
             navigator.userAgent,

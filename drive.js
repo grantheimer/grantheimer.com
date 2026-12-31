@@ -6,15 +6,15 @@ import {
     applySky, createFinish, guardBloom, createLamps, createMoods, createNightEnvironment, createReflection, createSky, createSnow
 } from './drive-look.js?v=5';
 import { buildCar } from './drive-car.js?v=3';
-import * as LM from './drive-landmarks.js?v=6';
-import { frontRange, rockies, uluru } from './drive-terrain.js?v=7';
-import * as Stops from './drive-stops.js?v=7';
-import { commodore, discoTime, iceHouse } from './drive-locals.js?v=4';
-import { hudsonWalk, jerseyShore } from './drive-hudson.js?v=4';
-import * as Grove from './drive-grove.js?v=4';
-import { partyBoat } from './drive-boat.js?v=4';
+import * as LM from './drive-landmarks.js?v=7';
+import { frontRange, rockies, uluru } from './drive-terrain.js?v=8';
+import * as Stops from './drive-stops.js?v=8';
+import { commodore, discoTime, iceHouse } from './drive-locals.js?v=5';
+import { hudsonWalk, jerseyShore } from './drive-hudson.js?v=5';
+import * as Grove from './drive-grove.js?v=5';
+import { partyBoat } from './drive-boat.js?v=5';
 import { stories } from './drive-stories.js?v=2';
-import { fit, pack, releaseShapes, sendPictures } from './drive-pack.js?v=2';
+import { fit, pack, releaseShapes, sendPictures } from './drive-pack.js?v=3';
 
 if (window.driveCrashed) throw new Error('The last try ran out of memory while loading.');
 
@@ -506,7 +506,7 @@ function makeLogoSign({ image, panel }) {
     g.fillRect(0, 0, c.width, c.height);
     g.drawImage(image, (c.width - w) / 2, pad, w, h);
     const shape = c.width / c.height;
-    const tex = new THREE.CanvasTexture(fit(c));
+    const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
     const width = Math.min(10.5, Math.sqrt(25 * shape));
@@ -549,7 +549,7 @@ function makeSign(text, width, accent) {
         g.fillText(line, signCanvas.width / 2, padY + lineH * (index + 0.5));
     });
     const height = width * (signCanvas.height / signCanvas.width);
-    const tex = new THREE.CanvasTexture(fit(signCanvas));
+    const tex = new THREE.CanvasTexture(signCanvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
     return solidSign(new THREE.Mesh(
@@ -1526,22 +1526,25 @@ const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, 
 composer.addPass(new RenderPass(scene, camera));
 composer.addPass(guardBloom(new UnrealBloomPass(new THREE.Vector2(4, 4), 0.42, 0.62, 0.9)));
 const finish = createFinish();
+finish.needsSwap = false; // it draws to the screen, so the second full-size buffer is never needed
 composer.addPass(finish);
 
 const mobileQuery = window.matchMedia('(max-width: 800px)');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-let quality = 1;
+// How far the picture may be cut back on a slow device. Edges stay smoothed at every step.
+const QUALITY = [1, 0.85, 0.75, 0.6];
+let level = 0;
 let needsRender = true;
 let mirrorOn = true;
 
 function resize() {
     measureCard();
-    const pr = quality * Math.min(window.devicePixelRatio || 1, mobileQuery.matches ? 1.5 : 1.75);
+    const pr = QUALITY[level] * Math.min(window.devicePixelRatio || 1, mobileQuery.matches ? 2 : 1.75);
     needsRender = true;
     renderer.setPixelRatio(pr);
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     // Edge smoothing is the costliest part of a frame. Dense screens need less of it.
-    const samples = quality < 0.7 ? 0 : pr > 1.3 || quality < 1 ? 2 : 4;
+    const samples = pr > 1.3 || level ? 2 : 4;
     for (const buffer of [composer.renderTarget1, composer.renderTarget2]) {
         if (buffer.samples !== samples) {
             buffer.samples = samples;
@@ -2296,45 +2299,51 @@ soundBtn.addEventListener('click', async () => {
     await applySound();
 });
 
-// Lower the resolution when frames run slow. Frame rates snap to 60 or 30, so one
-// step may show no gain; only after two without any (a browser capped at 30fps,
-// say) go back up and stop trying.
-const pace = { frames: 0, time: 0, start: 0, steps: 0, done: false };
+// Lower the resolution while frames run slow, and bring it back once they don't. The
+// middle frame of each batch decides, so one busy moment can't blur the whole drive.
+const pace = { times: [], slow: 0, good: 0, start: 0, limit: 0, failed: [], fine: 21 };
+
+function setLevel(next) {
+    level = next;
+    mirrorOn = level < QUALITY.length - 1;
+    pace.slow = pace.good = 0;
+    resize();
+}
 
 function adaptQuality(frameMs) {
-    if (pace.done || frameMs > 250) return;
-    pace.frames++;
-    pace.time += frameMs;
-    if (pace.frames < 40) return;
-    const average = pace.time / pace.frames;
-    pace.frames = 0;
-    pace.time = 0;
-    if (average < 21) {
-        pace.start = pace.steps = 0;
+    if (frameMs > 250) return;
+    pace.times.push(frameMs);
+    if (pace.times.length < 60) return;
+    const middle = pace.times.sort((a, b) => a - b)[30];
+    pace.times = [];
+    if (middle < pace.fine) {
+        pace.slow = 0;
+        // Go back up after a good stretch, but not to a step that has failed twice.
+        if (level > pace.limit && ++pace.good >= 4) setLevel(level - 1);
         return;
     }
-    if (pace.steps >= 2 && average > pace.start * 0.92) {
-        quality = 1;
-        pace.done = true;
-        mirrorOn = true;
-        resize();
+    pace.good = 0;
+    if (++pace.slow < 2) return;
+    // Frame rates snap to 60 or 30, so one step may show no gain. Two without any means
+    // the browser itself is capped (an iPhone saving power, say): stay sharp instead.
+    if (level === 0) pace.start = middle;
+    if (level === 2 && middle > pace.start * 0.92 && middle < 36) {
+        pace.fine = 36;
+        pace.limit = 0;
+        pace.failed = [];
+        setLevel(0);
         return;
     }
-    if (quality < 0.6) {
-        pace.done = true;
-        return;
-    }
-    if (!pace.steps) pace.start = average;
-    pace.steps++;
-    quality *= 0.8;
-    if (quality < 0.7) mirrorOn = false;
-    resize();
+    if (level === QUALITY.length - 1) return;
+    pace.failed[level] = (pace.failed[level] || 0) + 1;
+    if (pace.failed[level] >= 2) pace.limit = level + 1;
+    setLevel(level + 1);
 }
 
 // Build every shader and upload every texture now, so nothing stalls mid-drive.
 async function warmUp(root) {
     const target = renderer.getRenderTarget();
-    renderer.setRenderTarget(composer.renderTarget1);
+    renderer.setRenderTarget(composer.readBuffer);
     renderer.compile(root, camera, scene);
     renderer.setRenderTarget(target);
     const pictures = new Set();
@@ -2462,5 +2471,5 @@ requestAnimationFrame(tick);
 // grantheimer.com/?check prints what this device's graphics are doing, for problems
 // that only show up on one phone.
 if (new URLSearchParams(window.location.search).has('check')) {
-    import('./drive-check.js?v=1').then(({ report }) => report({ THREE, renderer, scene, camera, composer, at: () => driveT }));
+    import('./drive-check.js?v=2').then(({ report }) => report({ THREE, renderer, scene, camera, composer, at: () => driveT }));
 }

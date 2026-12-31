@@ -34,7 +34,7 @@ The site has three views:
 - `drive-hudson.js` — the end of the road, facing west from the West Village: river walk and West Side Highway running straight north and south, Little Island, the Whitney, the Freedom Tower downtown, New Jersey; also `shadeTree()`
 - `drive-locals.js` — the Katy Trail Ice House (Dallas) and the Commodore (Charleston), whose mirror ball runs on `discoTime`
 - `drive-boat.js` — the party boat by the Statue of Liberty
-- `drive-pack.js` — keeps memory small enough for phones: compact merged shapes, leaf cards, half-size pictures on touch screens, freeing copies once uploaded
+- `drive-pack.js` — keeps memory small enough for phones: compact merged shapes, leaf cards, smaller pictures on touch screens (signs stay full size), freeing copies once uploaded
 - `drive-stories.js` — the text on each stop's card. It started as a copy of `timelineData`, so a changed fact needs editing in both
 - `vendor/three-0.170.0/` — three.js, unmodified, from the npm package; loaded through the import map in `index.html`
 - `logos/` — sign logos from each organization's site or Wikipedia. Listed in `LOGOS` in `drive.js`; a missing file falls back to lettering
@@ -56,6 +56,7 @@ Dragging sideways (or a sideways trackpad swipe, or the arrow keys) turns the vi
 
 - `mergeScenery()` bakes everything from `buildWorld()` into a few static meshes. Anything that moves must be added after it runs, or be skipped inside it like `placeSigns`.
 - Never toggle a light's visibility or add lights while driving: three.js recompiles every shader and the page freezes. Change `intensity` instead.
+- `adaptQuality()` lowers the resolution (`QUALITY`) only after sustained slow frames and raises it again. Never let it turn edge smoothing off or stay down after a brief stall: that once left the whole drive jagged and without reflections. `?check` shows the size being drawn.
 - Keep `samples` low on the composer's buffers at high pixel density; 4x took half of every frame on a Retina screen. Measure at device pixel ratio 2, not 1.
 - Avoid `transmission` materials; they draw the whole scene a second time.
 - Bump the `?v=` number on `drive.js` in `index.html` when `drive.js` changes. The other modules and the `.bin` file have their own `?v=` where they are imported; `drive-landmarks.js` is imported in seven places (`drive.js` and `drive-terrain.js`, `-stops`, `-grove`, `-boat`, `-hudson`, `-locals`) that must match; `drive-stops.js` and `drive-hudson.js` are also imported by `drive-locals.js`.
