@@ -45,6 +45,8 @@ Positions along the route (`t`) count in steps of `UNIT` (2707) meters, so an of
 
 Each stop in `drive-stories.js` gets a plus on its sign (`storySigns` in `drive.js`, matched by `key`). `pullOver()` parks the car on the shoulder, turns the camera to the sign and opens the `#story` card; `driveOn()` undoes it. While `stop.story` or `stop.cruise` is set the car drives itself and `watchScroll()` replaces `readScroll()`. `aimCamera()` caps how fast the view turns (`MAX_TURN`) and `bendLimit()` slows the car for curves; never aim the camera straight at a sign, because passing it whips the view around.
 
+Dragging sideways (or a sideways trackpad swipe, or the arrow keys) turns the view: `look` in `drive.js`, applied last in `updateCar()`. `touch-action: pan-y` in `index.html` is what lets the browser tell a sideways drag from a scroll; keep it. Scrolling or pulling over turns the view back to the road. Because people can look out the side, every stretch needs ground (`buildVerge()`) and something behind the first row (`fillBackground()`).
+
 `clearings` in `drive.js` keeps filler buildings out of the way of landmarks. `horizons` holds landscapes that only show near their own city.
 
 ### Drive performance rules

@@ -299,6 +299,109 @@ function buildShoulders() {
     scene.add(shoulder);
 }
 
+// The land beside the road, out to where the view ends: sidewalk and lawn in the
+// cities, red earth in Australia, snow in the Rockies. The marsh brings its own.
+function buildVerge() {
+    const LAND = { // [sidewalk, what lies behind it]
+        texas: [0x6e6860, 0x3c4630], open: [0x58603c, 0x4c5634], outback: [0x9c5230, 0x94482a], snow: [0xb4c0d4, 0xc6d2e6],
+        charleston: [0x8c6a58, 0x42583a], austin: [0x726c70, 0x4c4a52], newyork: [0x6c6a68, 0x565452]
+    };
+    const stops = [
+        [0, 'texas'], [tOf.hodges + 0.004, 'texas'], [tOf.hodges + 0.012, 'open'], [tOf['austin-1'] - 0.014, 'open'],
+        [tOf['austin-1'] - 0.008, 'texas'], [tOf['ut-1'] + 0.008, 'texas'], [tOf.anu - 0.012, 'outback'], [tOf['ut-2'] - 0.01, 'outback'],
+        [tOf['ut-2'], 'texas'], [tOf.amd + 0.004, 'texas'], [tOf.amd + 0.01, 'open'], [tOf['dallas-2'] - 0.014, 'open'],
+        [tOf['dallas-2'] - 0.008, 'texas'], [tOf.allegro + 0.006, 'texas'], [tOf.allegro + 0.022, 'snow'], [tOf.ghx + 0.04, 'snow'],
+        [tOf.charleston - 0.03, 'charleston'], [PITT + 0.05, 'charleston'], [tOf['austin-2'] - 0.016, 'austin'], [tOf['austin-out'], 'austin'],
+        [tOf['austin-out'] + 0.014, 'newyork'], [T_END, 'newyork']
+    ].map(([t, name]) => ({ t, tones: LAND[name].map((c) => new THREE.Color(c)) }));
+    const across = [8.4, 13.4, 13.5, 24, 40, 70];
+    const positions = [];
+    const normals = [];
+    const uvs = [];
+    const colors = [];
+    const indices = [];
+    const tone = new THREE.Color();
+    let last = -1;
+    let k = 0;
+    for (let t = 0; t <= T_END; t += 4 / UNIT) {
+        if (roadEnds(t) || (t > PITT - 0.001 && t < PITT + (PITT_LENGTH + 2) / UNIT)) {
+            last = -1;
+            continue;
+        }
+        while (k < stops.length - 2 && t > stops[k + 1].t) k++;
+        const [a, b] = [stops[k], stops[k + 1]];
+        const mix = THREE.MathUtils.smoothstep(t, a.t, b.t);
+        const { p, side } = groundFrame(t);
+        const base = positions.length / 3;
+        for (const edge of [1, -1]) across.forEach((d, i) => {
+            const at = p.clone().addScaledVector(side, edge * d);
+            positions.push(at.x, p.y - 0.018 - (i === 5 ? 0.05 : 0), at.z);
+            normals.push(0, 1, 0);
+            uvs.push(d / 5, t * UNIT / 5);
+            const j = i < 2 ? 0 : 1;
+            tone.lerpColors(a.tones[j], b.tones[j], mix);
+            colors.push(tone.r, tone.g, tone.b);
+        });
+        if (last >= 0) for (let i = 0; i < 5; i++) {
+            const [r0, r1, l0, l1] = [i, i + 1, i + 6, i + 7];
+            indices.push(last + r0, last + r1, base + r0, last + r1, base + r1, base + r0);
+            indices.push(last + l0, base + l0, last + l1, last + l1, base + l0, base + l1);
+        }
+        last = base;
+    }
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d');
+    g.fillStyle = '#d8d8d8';
+    g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 5200; i++) {
+        g.fillStyle = rand(i) > 0.5 ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.2)';
+        g.fillRect(rand(i * 3.1) * 256, rand(i * 5.3) * 256, 1 + rand(i * 7) * 3, 1 + rand(i * 9) * 3);
+    }
+    const map = new THREE.CanvasTexture(c);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.anisotropy = 8;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geo.setIndex(indices);
+    const verge = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.95 }));
+    verge.name = 'ground';
+    verge.receiveShadow = true;
+    scene.add(verge);
+}
+
+// For anyone looking out the side window: a second row of buildings behind the
+// first in the cities, and trees standing back from the open road.
+function fillBackground() {
+    const cities = [
+        [tOf['dallas-1'] - 0.024, tOf.hodges + 0.004], [tOf['austin-1'] - 0.008, tOf['ut-1'] + 0.008], [tOf['ut-2'] - 0.002, tOf.amd + 0.004],
+        [tOf['dallas-2'] - 0.01, tOf.allegro + 0.008], [tOf['austin-2'] - 0.006, tOf['austin-out'] + 0.004]
+    ];
+    let n = 0;
+    for (const [a, b] of cities) for (let t = Math.max(0.004, a); t < b; t += 0.0068) for (const side of [1, -1]) {
+        n++;
+        const at = t + rand(n) * 0.002;
+        if (side > 0 && at > tOf['ut-1'] - 0.002 && at < tOf['ut-2'] + 0.014) continue; // Uluru is out there
+        if (clearings.some(([from, to, s]) => s === side && to - from > 0.022 && at > from && at < to)) continue;
+        const style = ['brick', 'glass', 'deco', 'condo'][Math.floor(rand(n * 3) * 4)];
+        placeOnRoad(LM.cityBuilding(n * 5.3 + 400, 11 + rand(n * 5) * 6, 11 + rand(n * 7) * 24, 11 + rand(n * 9) * 5, { style }), at, side, 45 + rand(n * 11) * 9);
+    }
+    const country = [
+        [tOf.hodges + 0.01, tOf['austin-1'] - 0.012], [tOf.amd + 0.008, tOf['dallas-2'] - 0.012],
+        [tOf.charleston + 0.005, PITT - 0.003], [PITT + 0.045, tOf['austin-2'] - 0.014], [tOf['austin-out'] + 0.004, tOf['austin-out'] + 0.02]
+    ];
+    for (const [a, b] of country) for (let t = a; t < b; t += 0.0026) {
+        n++;
+        const side = n % 2 ? 1 : -1;
+        if (!isClear(t, side)) continue;
+        addLandmark(LM.streetTree(n % 11), t + rand(n) * 0.0015, side, 25 + rand(n * 3) * 22, rand(n * 5) * 6, 1.5 + rand(n * 7) * 0.9);
+    }
+}
+
 function signLines(text) {
     const words = text.split(' ');
     if (words.length <= 1 || text.length <= 16) return [text];
@@ -1162,6 +1265,7 @@ function buildWorld() {
 
     scene.add(createSky());
     buildRoad();
+    buildVerge();
 
     const dallas = { count: 6, step: 0.004, w: [12, 6], h: [8, 16], d: [10, 4], offset: 16, color: 0x2a2420, glow: 0.32, mixed: true };
     const austin = { count: 6, step: 0.004, w: [11, 5], h: [16, 36], d: [11, 4], offset: 16, color: 0x161820, glow: 0.5, mixed: true };
@@ -1220,6 +1324,8 @@ function buildWorld() {
     const downtowns = [['smu', 'hodges'], ['austin-1', 'ut-1'], ['ut-2', 'amd'], ['allegro', tOf.allegro + 0.021]];
     for (const [a, b] of downtowns) fillCity(a, b, 0.0048, 0.6, 0.3);
     addTrees(tOf['austin-1'] - 0.01, tOf['ut-1'] + 0.01, 0.0075, 5);
+    addTrees(tOf['dallas-1'] - 0.012, tOf.hodges, 0.009, 9);
+    addTrees(tOf['austin-2'] + 0.004, tOf['austin-out'], 0.0085, 23);
     addTrees(tOf.newyork - 0.075, tOf.newyork + 0.03, 0.0065, 40);
 
     for (const [label, key] of [['DALLAS', 'dallas-1'], ['AUSTIN', 'austin-1'], ['DALLAS', 'dallas-2'], ['DENVER', 'denver'], ['CHARLESTON', 'charleston'], ['AUSTIN', 'austin-2'], ['NEW YORK', 'newyork']]) {
@@ -1244,6 +1350,7 @@ function buildWorld() {
     for (const [a, b] of [['dallas-1', 'hodges'], ['austin-1', 'ut-1'], ['ut-2', 'amd'], ['dallas-2', 'allegro'], ['denver', 'ghx']]) {
         lightsBetween(a, b, 0.008);
     }
+    fillBackground();
     addGroveStreet(tOf.newyork); // after the lamps, so nothing parks on one
 }
 
@@ -1625,6 +1732,12 @@ function updateCar(t, speed, dt = 0) {
     lookTarget.y += finale * 2.9;
     camTarget.y -= finale * 0.55;
     if (stop.gaze > 0) gazeAtStop(p, tangent, mobile);
+    if (look.yaw) {
+        // Turn on the spot, like a head, and tip up a little toward the buildings.
+        lookTarget.sub(camTarget).applyAxisAngle(UP, look.yaw);
+        lookTarget.y += lookTarget.length() * 0.09 * Math.sin(Math.min(Math.PI / 2, Math.abs(look.yaw)));
+        lookTarget.add(camTarget);
+    }
     camera.position.copy(camTarget);
     camera.up.set(0, 1, 0);
     camera.lookAt(lookTarget);
@@ -1647,6 +1760,81 @@ function updateCar(t, speed, dt = 0) {
         camera.fov = nextFov;
         camera.updateProjectionMatrix();
     }
+}
+
+// Looking around. Dragging sideways turns the view off the road, and it stays there
+// until the car drives on. Left is positive.
+const look = { yaw: 0, goal: 0, rate: 0, home: false, pointer: null, x: 0, startX: 0, dragging: false };
+const MAX_LOOK = 1.62; // radians to either side; the scenery is not built to be seen from behind
+const HOME_TURN = 0.9; // radians a second, at most, on the way back to the road
+
+function lookPerPixel() {
+    return MAX_LOOK / (Math.min(window.innerWidth, 1000) * 0.72);
+}
+
+function turnLook(by) {
+    look.home = false;
+    // Parked at a sign the view is already turned, so there is less left on that side.
+    look.goal = THREE.MathUtils.clamp(look.goal + by, Math.min(0, -MAX_LOOK - stop.yaw), Math.max(0, MAX_LOOK - stop.yaw));
+}
+
+window.addEventListener('pointerdown', (e) => {
+    const onScrollbar = e.clientX >= document.documentElement.clientWidth;
+    if (look.pointer !== null || !e.isPrimary || e.button || onScrollbar || e.target.closest?.('a, button, #story')) return;
+    look.pointer = e.pointerId;
+    look.startX = look.x = e.clientX;
+});
+window.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== look.pointer) return;
+    if (!look.dragging) {
+        if (Math.abs(e.clientX - look.startX) < 6) return;
+        look.dragging = true;
+        look.x = e.clientX;
+        look.goal = look.yaw;
+        document.documentElement.classList.add('looking');
+    }
+    turnLook((e.clientX - look.x) * lookPerPixel());
+    look.x = e.clientX;
+});
+// The browser cancels the pointer when a touch turns out to be a scroll.
+for (const type of ['pointerup', 'pointercancel']) {
+    window.addEventListener(type, (e) => {
+        if (e.pointerId !== look.pointer) return;
+        look.pointer = null;
+        look.dragging = false;
+        document.documentElement.classList.remove('looking');
+    });
+}
+// Two fingers sideways on a trackpad.
+window.addEventListener('wheel', (e) => {
+    if (e.ctrlKey || Math.abs(e.deltaX) < Math.abs(e.deltaY) * 1.5 || e.target.closest?.('#story')) return;
+    turnLook(-e.deltaX * lookPerPixel() * 0.8);
+}, { passive: true });
+window.addEventListener('keydown', (e) => {
+    if (stop.story || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'ArrowLeft') turnLook(0.28);
+    if (e.key === 'ArrowRight') turnLook(-0.28);
+    if (e.key === 'Escape') look.home = true;
+});
+
+function updateGlance(dt) {
+    if (look.home && !look.dragging) look.goal = 0;
+    const off = look.goal - look.yaw;
+    if (!off && !look.rate) return false;
+    if (reducedMotion.matches || (Math.abs(off) < 0.0008 && Math.abs(look.rate) < 0.004)) {
+        look.yaw = look.goal;
+        look.rate = 0;
+        return true;
+    }
+    if (look.home) {
+        const wanted = THREE.MathUtils.clamp(off * 2.2, -HOME_TURN, HOME_TURN);
+        look.rate += (wanted - look.rate) * (1 - Math.exp(-dt * 6));
+    } else {
+        // Close behind the finger, then a short glide.
+        look.rate = dt > 0 ? off * (1 - Math.exp(-dt * (look.dragging ? 16 : 7))) / dt : 0;
+    }
+    look.yaw += look.rate * dt;
+    return true;
 }
 
 // Pulling over. Tapping a plus parks the car on the shoulder ahead of that place,
@@ -1729,6 +1917,7 @@ function fillCard(place) {
 function pullOver(place) {
     const first = !stop.story;
     stop.story = place;
+    look.home = true;
     stop.settled = false;
     stop.scrolled = 0;
     stop.moved = performance.now();
@@ -1791,6 +1980,7 @@ function driveOn(byScrolling) {
     canvas.classList.remove('cut');
     const hadFocus = cardEl.contains(document.activeElement);
     stop.story = null;
+    look.home = true;
     cardEl.classList.remove('on');
     cardEl.inert = true;
     if (hadFocus) document.activeElement.blur();
@@ -1949,7 +2139,7 @@ const screen = new THREE.Vector3();
 const signRight = new THREE.Vector3();
 
 function updatePluses(t) {
-    finish.uniforms.uDim.value = stop.gaze;
+    finish.uniforms.uDim.value = stop.gaze * (1 - THREE.MathUtils.smoothstep(Math.abs(look.yaw), 0.05, 0.5));
     if (stop.gaze > 0) {
         const { uFocus, uAspect } = finish.uniforms;
         uAspect.value = camera.aspect;
@@ -2161,6 +2351,7 @@ function readScroll(now, dt) {
     const moved = y - scrolling.y;
     scrolling.y = y;
     const screens = dt > 0 ? Math.abs(moved) / window.innerHeight / dt : 0;
+    if (moved) look.home = true;
     scrolling.rate += (screens - scrolling.rate) * (1 - Math.exp(-dt * 9));
     if (reducedMotion.matches || !scrolling.gesture) {
         if (moved) target = ROUTE_START + y / maxScroll() * ROUTE;
@@ -2197,7 +2388,8 @@ function tick(now) {
         driveT += (target - driveT) * (reducedMotion.matches ? 1 : 1 - Math.exp(-dt * 5.5));
         if (Math.abs(target - driveT) < 1e-6) driveT = target;
     }
-    const turning = updateStop(now, dt);
+    const glancing = updateGlance(dt);
+    const turning = updateStop(now, dt) || glancing;
 
     // 0 parked, 0.3 cruising at 50 m/s, 0.8 at 220, never quite 1.
     const rawSpeed = dt > 0 ? 1 - Math.exp(-Math.abs(driveT - lastT) * UNIT / dt / 135) : 0;
@@ -2228,7 +2420,7 @@ function tick(now) {
         if (!document.body.classList.contains('ready')) {
             document.body.classList.add('ready');
             if (driveT < ROUTE_START + 0.002) {
-                captionText.textContent = 'Scroll to drive, faster to speed up. Tap + for the story.';
+                captionText.textContent = 'Scroll to drive. Drag sideways to look around. Tap\u00a0+ for the story.';
                 captionEl.classList.add('on');
                 hinting = true;
             }
