@@ -5,15 +5,17 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
     applySky, createFinish, createLamps, createMoods, createNightEnvironment, createReflection, createSky, createSnow
-} from './drive-look.js?v=2';
-import { buildCar } from './drive-car.js?v=1';
+} from './drive-look.js?v=3';
+import { buildCar } from './drive-car.js?v=2';
 import * as LM from './drive-landmarks.js?v=2';
 import { frontRange, rockies, uluru } from './drive-terrain.js?v=3';
 import * as Stops from './drive-stops.js?v=2';
+import { stories } from './drive-stories.js?v=1';
 
 const canvas = document.getElementById('driveCanvas');
 const soundBtn = document.getElementById('soundBtn');
 const captionEl = document.getElementById('caption');
+const captionText = captionEl.querySelector('span');
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -433,7 +435,9 @@ function addSign(text, t, y, width, accent) {
     if (face.lengthSq() < 1e-8) face.set(0, 0, -1);
     face.normalize().negate();
     mesh.lookAt(pos.clone().add(face));
+    mesh.userData.t = t;
     scene.add(mesh);
+    return mesh;
 }
 
 // West, Texas sits halfway, so the Czech Stop comes up on both trips between the cities.
@@ -624,6 +628,8 @@ function addPlace(t, sideSign, label, accent, kind, logo) {
     group.add(body, sign);
     placeSigns.push(sign);
     placeOnRoad(group, t, sideSign, spec.offset);
+    sign.userData.t = t;
+    return sign;
 }
 
 function addTrees(t0, t1, every, seed) {
@@ -1079,6 +1085,7 @@ function lightsBetween(a, b, every, endPad = 0) {
 
 const logos = Object.fromEntries(await Promise.all(Object.entries(LOGOS).map(async ([name, spec]) => [name, await loadLogo(spec)])));
 const placeSigns = [];
+const storySigns = {}; // the sign that carries each story's plus
 // Landscapes too big for the merged scenery. Each rises over the horizon as its city nears and sinks after.
 const horizons = [];
 
@@ -1115,19 +1122,19 @@ function buildWorld() {
     const dallas = { count: 6, step: 0.004, w: [12, 6], h: [8, 16], d: [10, 4], offset: 16, color: 0x2a2420, glow: 0.32, mixed: true };
     const austin = { count: 6, step: 0.004, w: [11, 5], h: [16, 36], d: [11, 4], offset: 16, color: 0x161820, glow: 0.5, mixed: true };
     const denver = { count: 5, step: 0.004, w: [10, 5], h: [12, 28], d: [10, 4], offset: 17, color: 0x1c2630, glow: 0.4, cool: true };
-    addPlace(tOf.smu + 0.014, -1, 'SMU', '#f2d7b5', 'school', 'smu');
-    addPlace(tOf.council, 1, 'Dallas City Council', '#f4efe4', 'cityhall', 'dallas');
-    addPlace(tOf.hodges, -1, 'Hodges Capital Management', '#f7f1e4', 'bank', 'hodges');
-    addPlace(tOf['ut-1'], -1, 'University of Texas at Austin', '#ffb060', 'ut', 'longhorn');
-    addPlace(tOf.anu, 1, 'The Australian National University', '#d5f6ff', 'anu', 'anu');
+    storySigns.smu = addPlace(tOf.smu + 0.014, -1, 'SMU', '#f2d7b5', 'school', 'smu');
+    storySigns.council = addPlace(tOf.council, 1, 'Dallas City Council', '#f4efe4', 'cityhall', 'dallas');
+    storySigns.hodges = addPlace(tOf.hodges, -1, 'Hodges Capital Management', '#f7f1e4', 'bank', 'hodges');
+    storySigns.ut = addPlace(tOf['ut-1'], -1, 'University of Texas at Austin', '#ffb060', 'ut', 'longhorn');
+    storySigns.anu = addPlace(tOf.anu, 1, 'The Australian National University', '#d5f6ff', 'anu', 'anu');
     addPlace(tOf['ut-2'] + 0.02, 1, 'University of Texas at Austin', '#ffb060', 'ut', 'ut');
-    addPlace(tOf.org + 0.012, -1, 'Owner Resource Group', '#fff7ef', 'bank', 'org');
-    addPlace(tOf.amd, 1, 'AMD', '#d9f6ff', 'work', 'amd');
-    addPlace(tOf.allegro, 1, 'ALLEGRO', '#f7f1e4', 'landmark');
-    addPlace(tOf.startup + 0.012, 1, 'STARTUP', '#f7f1e4', 'garage');
-    addPlace(tOf.ghx, -1, 'GHX', '#c8f5d4', 'work', 'ghx');
-    addPlace(tOf.cake, 1, 'CAKE', '#fff7ef', 'small');
-    addPlace(tOf.imo, -1, 'IMO HEALTH', '#d9f6ff', 'work', 'imo');
+    storySigns.org = addPlace(tOf.org + 0.012, -1, 'Owner Resource Group', '#fff7ef', 'bank', 'org');
+    storySigns.amd = addPlace(tOf.amd, 1, 'AMD', '#d9f6ff', 'work', 'amd');
+    storySigns.allegro = addPlace(tOf.allegro, 1, 'ALLEGRO', '#f7f1e4', 'landmark');
+    storySigns.startup = addPlace(tOf.startup + 0.012, 1, 'STARTUP', '#f7f1e4', 'garage');
+    storySigns.ghx = addPlace(tOf.ghx, -1, 'GHX', '#c8f5d4', 'work', 'ghx');
+    storySigns.cake = addPlace(tOf.cake, 1, 'CAKE', '#fff7ef', 'small');
+    storySigns.imo = addPlace(tOf.imo, -1, 'IMO HEALTH', '#d9f6ff', 'work', 'imo');
     addCzechStop(CZECH, -1);
     addCzechStop(CZECH_BACK, 1);
     addLandmark(Stops.guideSign([['West', '1'], ['Austin', '102']], 'EXIT 353'), tOf.hodges + 0.013, 1, 9.6, 1.35);
@@ -1172,7 +1179,7 @@ function buildWorld() {
     addTrees(tOf.newyork - 0.075, tOf.newyork + 0.03, 0.0065, 40);
 
     for (const [label, key] of [['DALLAS', 'dallas-1'], ['AUSTIN', 'austin-1'], ['DALLAS', 'dallas-2'], ['DENVER', 'denver'], ['CHARLESTON', 'charleston'], ['AUSTIN', 'austin-2'], ['NEW YORK', 'newyork']]) {
-        addSign(label, tOf[key], 8.4, label.length > 8 ? 12 : 9, '#f4efe6');
+        storySigns[key] = addSign(label, tOf[key], 8.4, label.length > 8 ? 12 : 9, '#f4efe6');
     }
     addGumCourt(tOf.anu, 1);
     addKangarooMob(tOf.anu);
@@ -1220,7 +1227,7 @@ function mergeScenery() {
     scene.traverse((mesh) => {
         const material = mesh.material;
         if (!mesh.isMesh || mesh.isInstancedMesh || mesh.children.length || Array.isArray(material)) return;
-        if (mesh.name === 'ground' || material.isShaderMaterial || (material.transparent && !material.alphaTest) || placeSigns.includes(mesh)) return;
+        if (mesh.name === 'ground' || material.isShaderMaterial || (material.transparent && !material.alphaTest) || placeSigns.includes(mesh) || mesh.userData.t) return;
         for (let o = mesh; o; o = o.parent) if (o.name === 'sky' || !o.visible || horizons.some((h) => h.object === o)) return;
         mesh.geometry.computeBoundingSphere();
         if (mesh.geometry.boundingSphere.radius > chunk) return;
@@ -1333,6 +1340,7 @@ let needsRender = true;
 let mirrorOn = true;
 
 function resize() {
+    measureCard();
     const pr = quality * Math.min(window.devicePixelRatio || 1, mobileQuery.matches ? 1.5 : 1.75);
     needsRender = true;
     renderer.setPixelRatio(pr);
@@ -1352,6 +1360,18 @@ function resize() {
     snow.material.uniforms.uScale.value = window.innerHeight * pr;
     camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
     camera.updateProjectionMatrix();
+}
+
+// The card takes the right side of a wide screen and the bottom of a narrow one.
+// The view slides over by half of it so the car and the sign stay in the open part.
+const cardEl = document.getElementById('story');
+const sheetQuery = window.matchMedia('(max-width: 700px) and (orientation: portrait)');
+const cardShift = { x: 0, y: 0 };
+
+function measureCard() {
+    if (!cardEl.offsetWidth) return;
+    cardShift.x = sheetQuery.matches ? 0 : (window.innerWidth - cardEl.offsetLeft) / 2;
+    cardShift.y = sheetQuery.matches ? cardEl.offsetHeight / 2 : 0;
 }
 resize();
 window.addEventListener('resize', resize);
@@ -1469,48 +1489,53 @@ function updateLook(t, p, tangent, time) {
 
 // One quiet line per stop, there and gone as the building goes by.
 const captions = [
-    [tOf.smu - 0.007, 'SMU', '2009 \u2013 2010'],
-    [tOf.council - 0.007, 'Dallas City Council \u00b7 Intern', '2010'],
-    [tOf.hodges - 0.007, 'Hodges Capital Management \u00b7 Intern', '2010'],
-    [tOf['ut-1'] - 0.011, 'University of Texas at Austin', '2010 \u2013 2014'],
-    [tOf.anu - 0.012, 'Australian National University \u00b7 Study abroad', '2012'],
-    [tOf.org - 0.007, 'Owner Resource Group \u00b7 Intern', '2012 \u2013 2013'],
-    [tOf.amd - 0.006, 'AMD \u00b7 Intern', '2013'],
-    [tOf.allegro - 0.012, 'Allegro \u00b7 Implementation', '2014 \u2013 2016'],
-    [tOf.startup - 0.002, 'Startup attempt \u00b7 Founder', '2016 \u2013 2017'],
-    [tOf.ghx - 0.005, 'GHX \u00b7 Sales', '2017 \u2013 2021'],
-    [tOf.cake - 0.011, 'Cake \u00b7 Business Development', '2021 \u2013 2022'],
-    [tOf.imo - 0.012, 'IMO Health \u00b7 Sales', '2022 \u2013 present']
-].map(([t, name, years]) => ({ t, name, years }));
+    [tOf.smu - 0.007, 'SMU', '2009 \u2013 2010', 'smu'],
+    [tOf.council - 0.007, 'Dallas City Council \u00b7 Intern', '2010', 'council'],
+    [tOf.hodges - 0.007, 'Hodges Capital Management \u00b7 Intern', '2010', 'hodges'],
+    [tOf['ut-1'] - 0.011, 'University of Texas at Austin', '2010 \u2013 2014', 'ut'],
+    [tOf.anu - 0.012, 'Australian National University \u00b7 Study abroad', '2012', 'anu'],
+    [tOf.org - 0.007, 'Owner Resource Group \u00b7 Intern', '2012 \u2013 2013', 'org'],
+    [tOf.amd - 0.006, 'AMD \u00b7 Intern', '2013', 'amd'],
+    [tOf.allegro - 0.012, 'Allegro \u00b7 Implementation', '2014 \u2013 2016', 'allegro'],
+    [tOf.startup - 0.002, 'Startup attempt \u00b7 Founder', '2016 \u2013 2017', 'startup'],
+    [tOf.ghx - 0.005, 'GHX \u00b7 Sales', '2017 \u2013 2021', 'ghx'],
+    [tOf.cake - 0.011, 'Cake \u00b7 Business Development', '2021 \u2013 2022', 'cake'],
+    [tOf.imo - 0.012, 'IMO Health \u00b7 Sales', '2022 \u2013 present', 'imo']
+].map(([t, name, years, key]) => ({ t: t - 0.007, name, years, key }));
 let captionShown = null;
 let captionSince = 0;
 
 let hinting = false;
 
 function updateCaption(t, now) {
-    if (hinting && t > ROUTE_START + 0.004) {
+    if (hinting && (stop.story || t > ROUTE_START + 0.004)) {
         hinting = false;
         captionEl.classList.remove('on');
     }
-    const here = captions.find((c) => t > c.t && t < c.t + 0.008);
+    // It stays while the car lingers, so there is time to tap its plus.
+    const near = captions.filter((c) => t > c.t && t < c.t + 0.018);
+    const here = stop.story || stop.cruise ? null : near[near.length - 1];
     if (here && here !== captionShown) {
         captionShown = here;
         captionSince = now;
-        captionEl.textContent = `${here.name}  ${here.years}`;
-        captionEl.classList.add('on');
-    } else if (captionShown && now - captionSince > (here ? 2600 : 1300)) {
+        captionText.textContent = `${here.name}  ${here.years}`;
+        captionEl.classList.add('on', 'more');
+    } else if (captionShown && !here && (stop.story || now - captionSince > 1300)) {
         captionEl.classList.remove('on');
-        if (!here) captionShown = null; // may show again on the way back
+        captionShown = null; // may show again on the way back
     }
 }
 
 let lean = 0;
 
 function updateCar(t, speed, dt = 0) {
-    const { p, tangent } = frameAt(t);
+    const { p, tangent, side } = frameAt(t);
+    const lane = laneAt(t);
+    p.addScaledVector(side, lane);
     car.visible = true;
     car.position.copy(p);
-    const ahead = p.clone().add(tangent);
+    const steer = laneAt(t + 1 / UNIT) - laneAt(t - 1 / UNIT);
+    const ahead = p.clone().add(tangent).addScaledVector(side, steer / 2);
     car.up.set(0, 1, 0);
     car.lookAt(ahead);
     carShadow.position.set(p.x, 0.05, p.z);
@@ -1534,7 +1559,10 @@ function updateCar(t, speed, dt = 0) {
 
     // One always-on light stands in for the flames. Changing how many lights are
     // visible makes three.js recompile every shader, which froze the page.
-    car.userData.tailGlow.intensity = 1.3 + boost * 20;
+    const blink = stop.gaze > 0.5 && (reducedMotion.matches || stop.clock % 0.9 < 0.45);
+    car.userData.hazard.emissiveIntensity = blink ? 5 : 0;
+    car.userData.tailGlow.color.setHex(blink ? 0xff7a10 : 0xff2208);
+    car.userData.tailGlow.intensity = blink ? 5 : 1.3 + boost * 20;
     updateLook(t, p, tangent, time);
 
     const mobile = mobileQuery.matches;
@@ -1551,6 +1579,7 @@ function updateCar(t, speed, dt = 0) {
     const finale = THREE.MathUtils.smoothstep(t, ROUTE_END - 0.016, ROUTE_END);
     lookTarget.y += finale * 2.9;
     camTarget.y -= finale * 0.55;
+    if (stop.gaze > 0) gazeAtStop(p, mobile);
     camera.position.copy(camTarget);
     camera.up.set(0, 1, 0);
     camera.lookAt(lookTarget);
@@ -1560,12 +1589,305 @@ function updateCar(t, speed, dt = 0) {
     moon.target.updateMatrixWorld();
     aimPlaceSigns();
     const baseFov = mobile ? 70 : 52;
-    const nextFov = baseFov + speed * 7 + boost * 9;
+    const nextFov = baseFov + speed * 7 + boost * 9 - stop.gaze * (mobile ? 8 : 6);
+    const shifted = Math.round(cardShift.x * stop.panel) || Math.round(cardShift.y * stop.panel);
+    if (shifted) {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        camera.setViewOffset(w, h, cardShift.x * stop.panel, cardShift.y * stop.panel, w, h);
+    } else if (camera.view?.enabled) {
+        camera.clearViewOffset();
+    }
     if (Math.abs(camera.fov - nextFov) > 0.05) {
         camera.fov = nextFov;
         camera.updateProjectionMatrix();
     }
 }
+
+// Pulling over. Tapping a plus parks the car on the shoulder ahead of that place,
+// turns the camera to its sign and opens the story card. Scrolling drives on.
+const SHOULDER = 4.6; // meters right of the lane
+const MERGE = 24; // meters of road it takes to pull over or back out
+const stop = {
+    story: null, // the open story
+    cruise: null, // where the car is driving itself: { to, w }
+    velocity: 0, // meters a second, while cruising
+    gaze: 0, // 0 camera on the road, 1 camera on the sign
+    panel: 0, // 0 full view, 1 view moved over for the card
+    clock: 0,
+    bays: [], // places along the route where the car is on the shoulder
+    settled: false, // scrolling has gone quiet since the stop began
+    scrolled: 0,
+    moved: 0,
+    cutting: 0
+};
+const focus = new THREE.Vector3();
+const focusTarget = new THREE.Vector3();
+const cardParts = Object.fromEntries(['name', 'when', 'text', 'count', 'prev', 'next', 'close'].map((id) => [id, document.getElementById(`story-${id}`)]));
+
+const places = stories.map((story, index) => {
+    const sign = storySigns[story.key];
+    // Signs beside the road turn to face the camera, so aim at where they turn, not at the sign.
+    const at = new THREE.Vector3();
+    if (sign.userData.road) {
+        const { road, half, ax, ay, az } = sign.userData;
+        sign.parent.updateWorldMatrix(true, false);
+        sign.parent.localToWorld(at.set(ax + road * (half * 0.7 + 0.35), ay, az));
+    } else {
+        at.copy(sign.position);
+    }
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'plus';
+    button.setAttribute('aria-label', `Pull over: ${story.name}`);
+    button.hidden = true;
+    const place = { ...story, index, sign, at, t: sign.userData.t, button };
+    // Stop short of the sign, and closer when it is a small one.
+    place.park = place.t - (sign.geometry.parameters.width < 5 ? 15 : 26) / UNIT;
+    button.addEventListener('click', () => pullOver(place));
+    document.getElementById('pluses').append(button);
+    return place;
+});
+
+captionEl.addEventListener('click', () => {
+    const place = captionShown && places.find((p) => p.key === captionShown.key);
+    if (place) pullOver(place);
+});
+
+function laneAt(t) {
+    let lane = 0;
+    for (const bay of stop.bays) lane = Math.max(lane, 1 - THREE.MathUtils.smoothstep(Math.abs(t - bay) * UNIT, 0, MERGE));
+    return lane * SHOULDER;
+}
+
+function fillCard(place) {
+    cardParts.name.textContent = place.name;
+    cardParts.when.textContent = [place.role, place.years].filter(Boolean).join(' · ');
+    cardParts.text.textContent = place.text;
+    cardParts.count.textContent = `${place.index + 1} of ${places.length}`;
+    cardParts.prev.disabled = place.index === 0;
+    cardParts.next.disabled = place.index === places.length - 1;
+    cardEl.scrollTop = 0;
+}
+
+function pullOver(place) {
+    const first = !stop.story;
+    stop.story = place;
+    stop.settled = false;
+    stop.scrolled = 0;
+    stop.moved = performance.now();
+    fillCard(place);
+    cardEl.inert = false;
+    cardEl.classList.add('on');
+    measureCard();
+    if (first) cardEl.focus({ preventScroll: true });
+
+    const { park } = place;
+    const now = stop.cruise ? stop.cruise.to : driveT;
+    // Two places can share a stretch of curb: stay put and just look the other way.
+    const parkedHere = !first && park < now + 8 / UNIT && park > now - 24 / UNIT;
+    if (reducedMotion.matches) {
+        if (!parkedHere) cutTo(park, park);
+        else { stop.gaze = 1; focus.copy(place.at); }
+    } else if (parkedHere) {
+        return;
+    } else if (!first && park < now) {
+        cutTo(park - 34 / UNIT, park);
+    } else {
+        const w = park - driveT > 150 / UNIT ? 1.7 : 2.1;
+        const room = Math.max(MERGE + 2, stop.velocity / w);
+        startCruise(Math.max(park, driveT + room / UNIT), w);
+        stop.bays = stop.bays.filter((bay) => Math.abs(bay - driveT) * UNIT < MERGE);
+        stop.bays.push(stop.cruise.to);
+    }
+}
+
+function startCruise(to, w) {
+    stop.cruise = { to: Math.min(ROUTE_END, to), w };
+}
+
+// Going back a stop: fade out and roll in again, since the road is one way.
+function cutTo(from, park) {
+    clearTimeout(stop.cutting);
+    stop.cruise = null;
+    canvas.classList.add('cut');
+    stop.cutting = setTimeout(() => {
+        canvas.classList.remove('cut');
+        if (!stop.story) return;
+        driveT = lastT = target = Math.max(ROUTE_START, from);
+        stop.velocity = smoothedSpeed = 0;
+        stop.bays = [park];
+        stop.gaze = from === park ? 1 : 0;
+        focus.copy(stop.story.at);
+        if (from === park) syncPage();
+        else startCruise(park, 2.1);
+        needsRender = true;
+    }, 240);
+}
+
+function driveOn(byScrolling) {
+    if (!stop.story) return;
+    clearTimeout(stop.cutting);
+    canvas.classList.remove('cut');
+    const hadFocus = cardEl.contains(document.activeElement);
+    stop.story = null;
+    cardEl.classList.remove('on');
+    cardEl.inert = true;
+    if (hadFocus) document.activeElement.blur();
+    stop.settled = false;
+    stop.scrolled = 0;
+    stop.moved = performance.now();
+    if (reducedMotion.matches) {
+        stop.cruise = null;
+        stop.bays = [];
+        target = driveT;
+        if (!byScrolling) syncPage();
+    } else if (byScrolling) {
+        endCruise();
+    } else {
+        startCruise(driveT + (MERGE + 6) / UNIT, 1.5);
+    }
+    needsRender = true;
+}
+
+function endCruise() {
+    stop.cruise = null;
+    stop.velocity = 0;
+    target = driveT;
+}
+
+// Put the scrollbar where the car is. Nothing on the page moves.
+function syncPage() {
+    const y = (driveT - ROUTE_START) / ROUTE * maxScroll();
+    if (Math.abs(y - scrollY()) > 1.5) window.scrollTo({ top: y, behavior: 'instant' });
+    scrolling.y = scrollY();
+    scrolling.rate = 0;
+    scrolling.gesture = true;
+}
+
+// While the car drives itself or is parked, scrolling only asks to drive on. What
+// is left of the flick that came before the tap doesn't count.
+function watchScroll(now) {
+    const y = scrollY();
+    const moved = Math.abs(y - scrolling.y);
+    scrolling.y = y;
+    if (moved) {
+        stop.moved = now;
+        if (stop.settled) stop.scrolled += moved;
+        if (stop.scrolled < (stop.story ? 30 : 4)) return;
+        if (stop.story) driveOn(true);
+        else endCruise();
+    } else if (now - stop.moved > 160) {
+        stop.scrolled = 0;
+        if (!scrolling.touching) {
+            stop.settled = true;
+            if (!(stop.cruise && Math.abs(stop.cruise.to - driveT) * UNIT > 2) && !canvas.classList.contains('cut')) syncPage();
+        }
+    }
+}
+
+function updateStop(now, dt) {
+    if (stop.cruise) {
+        // A critically damped spring, so it leaves at the speed it was already going.
+        const { to, w } = stop.cruise;
+        const x = (driveT - to) * UNIT;
+        const push = (stop.velocity + w * x) * dt;
+        const decay = Math.exp(-w * dt);
+        stop.velocity = (stop.velocity - w * push) * decay;
+        driveT = to + (x + push) * decay / UNIT;
+        if (Math.abs(driveT - to) * UNIT < 0.06 || (x < 0) !== (driveT < to)) {
+            driveT = to;
+            stop.cruise = null;
+            stop.velocity = 0;
+            if (!stop.story) syncPage();
+        }
+        target = driveT;
+    } else if (!stop.story) {
+        stop.velocity = dt > 0 ? (driveT - lastT) * UNIT / dt : stop.velocity;
+        if (stop.bays.length && laneAt(driveT) === 0) stop.bays = [];
+    }
+
+    const arriving = stop.story && !canvas.classList.contains('cut') && (!stop.cruise || (stop.cruise.to - driveT) * UNIT < 16);
+    const ease = (value, goal, rate) => {
+        if (reducedMotion.matches || Math.abs(goal - value) < 0.0015) return goal;
+        return value + (goal - value) * (1 - Math.exp(-dt * rate));
+    };
+    const before = stop.gaze + stop.panel;
+    if (stop.gaze === 0 && arriving) focus.copy(stop.story.at);
+    stop.gaze = ease(stop.gaze, arriving ? 1 : 0, stop.story ? 2.4 : 3.2);
+    stop.panel = ease(stop.panel, stop.story ? 1 : 0, 3.2);
+    if (stop.gaze > 0) stop.clock += dt;
+    else stop.clock = 0;
+    let turning = false;
+    if (arriving) {
+        turning = focus.distanceToSquared(stop.story.at) > 0.01;
+        focus.lerp(stop.story.at, 1 - Math.exp(-dt * 2.6));
+    }
+    return Boolean(stop.cruise) || turning || before !== stop.gaze + stop.panel;
+}
+
+const gazeAt = new THREE.Vector3();
+const gazeLook = new THREE.Vector3();
+
+// Swing the camera round behind the car's outside shoulder to take in the sign.
+function gazeAtStop(p, mobile) {
+    gazeAt.copy(focus).sub(p).setY(0);
+    const distance = Math.max(1, gazeAt.length());
+    gazeAt.divideScalar(distance);
+    const drift = reducedMotion.matches ? 0 : Math.sin(stop.clock * 0.22) * 0.07;
+    gazeAt.applyAxisAngle(camera.up.set(0, 1, 0), drift);
+    const k = THREE.MathUtils.smootherstep(stop.gaze, 0, 1);
+    gazeLook.copy(p).addScaledVector(gazeAt, distance).setY(p.y + focus.y * 0.5);
+    camTarget.lerp(focusTarget.copy(p).addScaledVector(gazeAt, mobile ? -8.4 : -7.8).setY(p.y + (mobile ? 2.3 : 1.9)), k);
+    lookTarget.lerp(gazeLook, k);
+}
+
+const screen = new THREE.Vector3();
+const signRight = new THREE.Vector3();
+
+function updatePluses(t) {
+    finish.uniforms.uDim.value = stop.gaze;
+    if (stop.gaze > 0) {
+        const { uFocus, uAspect } = finish.uniforms;
+        uAspect.value = camera.aspect;
+        screen.copy(focus).project(camera);
+        uFocus.value.x = screen.x / 2 + 0.5;
+        uFocus.value.y = screen.y / 2 + 0.5;
+        screen.copy(car.position).setY(car.position.y + 0.6).project(camera);
+        uFocus.value.z = screen.x / 2 + 0.5;
+        uFocus.value.w = screen.y / 2 + 0.5;
+    }
+    for (const { sign, button, t: at } of places) {
+        const ahead = (at - t) * UNIT;
+        let show = !stop.story && !stop.cruise && ahead > 14 && ahead < 95;
+        if (show) {
+            // On the sign's top right corner, as the driver sees it.
+            const { width, height } = sign.geometry.parameters;
+            sign.getWorldPosition(screen);
+            signRight.setFromMatrixColumn(camera.matrixWorld, 0);
+            screen.addScaledVector(signRight, width / 2);
+            screen.y += height / 2;
+            screen.project(camera);
+            show = screen.z < 1 && Math.abs(screen.x) < 1.25 && Math.abs(screen.y) < 1.4;
+        }
+        if (button.hidden === show) button.hidden = !show;
+        if (!show) continue;
+        const px = THREE.MathUtils.clamp((screen.x / 2 + 0.5) * window.innerWidth, 26, window.innerWidth - 26);
+        const py = THREE.MathUtils.clamp((0.5 - screen.y / 2) * window.innerHeight, 90, window.innerHeight - 90);
+        button.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
+    }
+}
+
+cardParts.close.addEventListener('click', () => driveOn(false));
+cardParts.prev.addEventListener('click', () => pullOver(places[stop.story.index - 1]));
+cardParts.next.addEventListener('click', () => pullOver(places[stop.story.index + 1]));
+window.addEventListener('keydown', (e) => {
+    if (!stop.story || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'Escape') driveOn(false);
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    const place = step && places[stop.story.index + step];
+    if (place) pullOver(place);
+});
 
 let audio = null;
 let soundOn = true;
@@ -1762,9 +2084,13 @@ function tick(now) {
     lastNow = now;
 
     // Ease toward the scroll position so wheel clicks become continuous motion.
-    readScroll(now, dt);
-    driveT += (target - driveT) * (reducedMotion.matches ? 1 : 1 - Math.exp(-dt * 5.5));
-    if (Math.abs(target - driveT) < 1e-6) driveT = target;
+    if (stop.story || stop.cruise) watchScroll(now);
+    else readScroll(now, dt);
+    if (!stop.story && !stop.cruise) {
+        driveT += (target - driveT) * (reducedMotion.matches ? 1 : 1 - Math.exp(-dt * 5.5));
+        if (Math.abs(target - driveT) < 1e-6) driveT = target;
+    }
+    const turning = updateStop(now, dt);
 
     // 0 parked, 0.3 cruising at 50 m/s, 0.8 at 220, never quite 1.
     const rawSpeed = dt > 0 ? 1 - Math.exp(-Math.abs(driveT - lastT) * UNIT / dt / 135) : 0;
@@ -1772,7 +2098,7 @@ function tick(now) {
     if (rawSpeed === 0 && smoothedSpeed < 0.001) smoothedSpeed = 0;
     updateAudio(smoothedSpeed, false);
 
-    const moving = driveT !== lastT || smoothedSpeed > 0 || Math.abs(lean) > 0.0005;
+    const moving = turning || driveT !== lastT || smoothedSpeed > 0 || Math.abs(lean) > 0.0005;
     if (moving || !restingSince) restingSince = now;
     // Parked: keep snow, clouds and stars alive at half rate, then rest.
     const ambient = !moving && !reducedMotion.matches && now - restingSince < 45000;
@@ -1780,6 +2106,8 @@ function tick(now) {
     if (moving || needsRender || (ambient && !skipped)) {
         needsRender = false;
         updateCar(driveT, smoothedSpeed, dt);
+        camera.updateMatrixWorld();
+        updatePluses(driveT);
         sky.position.copy(camera.position);
         try {
             if (mirrorOn) reflection.render(renderer, scene, camera, hiddenInReflection);
@@ -1793,7 +2121,7 @@ function tick(now) {
         if (!document.body.classList.contains('ready')) {
             document.body.classList.add('ready');
             if (driveT < ROUTE_START + 0.002) {
-                captionEl.textContent = 'Scroll to drive. Scroll faster to speed up.';
+                captionText.textContent = 'Scroll to drive, faster to speed up. Tap + for the story.';
                 captionEl.classList.add('on');
                 hinting = true;
             }
