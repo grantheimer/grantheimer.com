@@ -18,8 +18,7 @@ import { stories } from './drive-stories.js?v=2';
 
 const canvas = document.getElementById('driveCanvas');
 const soundBtn = document.getElementById('soundBtn');
-const captionEl = document.getElementById('caption');
-const captionText = captionEl.querySelector('span');
+const hintEl = document.getElementById('hint');
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1676,44 +1675,12 @@ function updateLook(t, p, tangent, time) {
     updatePlate(t);
 }
 
-// One quiet line per stop, there and gone as the building goes by.
-const captions = [
-    [tOf.smu - 0.007, 'SMU', '2009 \u2013 2010', 'smu'],
-    [tOf.council - 0.007, 'Dallas City Council \u00b7 Intern', '2010', 'council'],
-    [tOf.hodges - 0.007, 'Hodges Capital Management \u00b7 Intern', '2010', 'hodges'],
-    [tOf['ut-1'] - 0.011, 'University of Texas at Austin', '2010 \u2013 2014', 'ut'],
-    [tOf.anu - 0.012, 'Australian National University \u00b7 Study abroad', '2012', 'anu'],
-    [tOf.org - 0.007, 'Owner Resource Group \u00b7 Intern', '2012 \u2013 2013', 'org'],
-    [tOf.amd - 0.006, 'AMD \u00b7 Intern', '2013', 'amd'],
-    [tOf.allegro - 0.012, 'Allegro \u00b7 Implementation', '2014 \u2013 2016', 'allegro'],
-    [tOf.startup - 0.002, 'Startup attempt \u00b7 Founder', '2016 \u2013 2017', 'startup'],
-    [tOf.ghx - 0.005, 'GHX \u00b7 Sales', '2017 \u2013 2021', 'ghx'],
-    [tOf.cake - 0.011, 'Cake \u00b7 Business Development', '2021 \u2013 2022', 'cake'],
-    [tOf.imo - 0.012, 'IMO Health \u00b7 Sales', '2022 \u2013 present', 'imo']
-].map(([t, name, years, key]) => ({ t: t - 0.007, name, years, key }));
-let captionShown = null;
-let captionSince = 0;
-
 let hinting = false;
 
-function updateCaption(t, now) {
-    if (hinting && (stop.story || t > ROUTE_START + 0.004)) {
-        hinting = false;
-        captionEl.classList.remove('on');
-    }
-    // It stays while the car lingers, so there is time to tap its plus.
-    const near = captions.filter((c) => t > c.t && t < c.t + 0.018);
-    const here = stop.story || stop.cruise ? null : near[near.length - 1];
-    if (here && here !== captionShown) {
-        captionShown = here;
-        captionSince = now;
-        captionText.textContent = `${here.name}  ${here.years}`;
-        captionEl.classList.remove('hint');
-        captionEl.classList.add('on', 'more');
-    } else if (captionShown && !here && (stop.story || now - captionSince > 1300)) {
-        captionEl.classList.remove('on');
-        captionShown = null; // may show again on the way back
-    }
+function updateHint(t) {
+    if (!hinting || (!stop.story && t <= ROUTE_START + 0.004)) return;
+    hinting = false;
+    hintEl.classList.remove('on');
 }
 
 let lean = 0;
@@ -1931,11 +1898,6 @@ const places = stories.map((story, index) => {
     button.addEventListener('click', () => pullOver(place));
     document.getElementById('pluses').append(button);
     return place;
-});
-
-captionEl.addEventListener('click', () => {
-    const place = captionShown && places.find((p) => p.key === captionShown.key);
-    if (place) pullOver(place);
 });
 
 function laneAt(t) {
@@ -2465,13 +2427,13 @@ function tick(now) {
         if (!document.body.classList.contains('ready')) {
             document.body.classList.add('ready');
             if (driveT < ROUTE_START + 0.002) {
-                captionText.textContent = `Scroll to drive, ${window.matchMedia('(pointer: coarse)').matches ? 'swipe' : 'drag'} to look\u00a0around`;
-                captionEl.classList.add('on', 'hint');
+                hintEl.textContent = `Scroll to drive, ${window.matchMedia('(pointer: coarse)').matches ? 'swipe' : 'drag'} to look\u00a0around`;
+                hintEl.classList.add('on');
                 hinting = true;
             }
         }
     }
-    updateCaption(driveT, now);
+    updateHint(driveT);
     wasMoving = moving;
     lastT = driveT;
     requestAnimationFrame(tick);

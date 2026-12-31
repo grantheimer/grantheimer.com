@@ -41,7 +41,7 @@ The site has three views:
 
 Positions along the route (`t`) count in steps of `UNIT` (2707) meters, so an offset of 0.01 is about 27 m however long the route is. Place things relative to `tOf`.
 
-`captions` in `drive.js` are deliberately faint and brief; only the opening hint (`#caption.hint`) is meant to stand out. `driveFailed()` in `index.html` shows the fallback when WebGL or a file fails.
+There are no captions along the road: each stop's text lives behind its plus. The only on-screen line is the opening hint (`#hint`). `driveFailed()` in `index.html` shows the fallback when WebGL or a file fails.
 
 `readScroll()` in `drive.js` gives faster scrolling more road per pixel, then moves the scrollbar to match once scrolling stops. Never move it while a finger is down: that cancels the touch. Scripted `scrollTo` calls map straight to the route.
 
