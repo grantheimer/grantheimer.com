@@ -62,6 +62,7 @@ Dragging sideways (or a sideways trackpad swipe, or the arrow keys) turns the vi
 - The road is nearly straight, so distant scenery is in view from far away. Set `userData.from` on a heavy group and `mergeScenery()` leaves it out until the car passes that `t` (`lateScenery`).
 - Crowds seen only from the road use `crowd()` in `drive-locals.js`, not the detailed `guests()`.
 - Phones close a page that uses too much memory (the drive once peaked at 2.5 GB in Safari's engine and would not open on an iPhone). Draw canvases through `sheet()` or `fit()`, build leaves with `Leaves`, merge with `pack()`, and keep the `await pause()` calls in `buildWorld()`. Shapes and canvases are emptied after upload, so nothing may read them later. Watch the peak while loading, not only the final size.
+- One invalid (NaN) pixel in the scene turns the whole screen black, because the bloom spreads it. `CLEAN` in `drive-look.js` guards the bloom and the finish; keep it on any new pass. Opening the site with `?check` prints graphics details from `drive-check.js`, for faults that only one phone shows.
 - `warmUp()` compiles shaders and uploads textures before the first frame. Keep it, or the drive stutters as new things come into view.
 - The `#loader` in `index.html` animates only `transform` and `opacity`, so it keeps moving while the main thread builds the world.
 

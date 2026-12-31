@@ -3,18 +3,18 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {
-    applySky, createFinish, createLamps, createMoods, createNightEnvironment, createReflection, createSky, createSnow
-} from './drive-look.js?v=4';
+    applySky, createFinish, guardBloom, createLamps, createMoods, createNightEnvironment, createReflection, createSky, createSnow
+} from './drive-look.js?v=5';
 import { buildCar } from './drive-car.js?v=3';
-import * as LM from './drive-landmarks.js?v=5';
-import { frontRange, rockies, uluru } from './drive-terrain.js?v=6';
-import * as Stops from './drive-stops.js?v=6';
-import { commodore, discoTime, iceHouse } from './drive-locals.js?v=3';
-import { hudsonWalk, jerseyShore } from './drive-hudson.js?v=3';
-import * as Grove from './drive-grove.js?v=3';
-import { partyBoat } from './drive-boat.js?v=3';
+import * as LM from './drive-landmarks.js?v=6';
+import { frontRange, rockies, uluru } from './drive-terrain.js?v=7';
+import * as Stops from './drive-stops.js?v=7';
+import { commodore, discoTime, iceHouse } from './drive-locals.js?v=4';
+import { hudsonWalk, jerseyShore } from './drive-hudson.js?v=4';
+import * as Grove from './drive-grove.js?v=4';
+import { partyBoat } from './drive-boat.js?v=4';
 import { stories } from './drive-stories.js?v=2';
-import { fit, pack, releaseShapes, sendPictures } from './drive-pack.js?v=1';
+import { fit, pack, releaseShapes, sendPictures } from './drive-pack.js?v=2';
 
 if (window.driveCrashed) throw new Error('The last try ran out of memory while loading.');
 
@@ -1524,7 +1524,7 @@ scene.add(cityGlow.target);
 
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
 composer.addPass(new RenderPass(scene, camera));
-composer.addPass(new UnrealBloomPass(new THREE.Vector2(4, 4), 0.42, 0.62, 0.9));
+composer.addPass(guardBloom(new UnrealBloomPass(new THREE.Vector2(4, 4), 0.42, 0.62, 0.9)));
 const finish = createFinish();
 composer.addPass(finish);
 
@@ -2458,3 +2458,9 @@ function tick(now) {
 }
 
 requestAnimationFrame(tick);
+
+// grantheimer.com/?check prints what this device's graphics are doing, for problems
+// that only show up on one phone.
+if (new URLSearchParams(window.location.search).has('check')) {
+    import('./drive-check.js?v=1').then(({ report }) => report({ THREE, renderer, scene, camera, composer, at: () => driveT }));
+}

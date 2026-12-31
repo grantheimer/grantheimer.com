@@ -1,6 +1,6 @@
 // Buildings and landmarks for the drive. Local axes: the front faces +z, y is up, meters.
 import * as THREE from 'three';
-import { Leaves, pack, sheet } from './drive-pack.js?v=1';
+import { Leaves, pack, sheet } from './drive-pack.js?v=2';
 
 const PI = Math.PI;
 

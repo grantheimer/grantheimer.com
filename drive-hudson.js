@@ -3,8 +3,8 @@
 // Local axes: x is right, -z is out over the water, the road ends at the origin.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Kit, cityBuilding, guests, oneWorldTrade, picture, rand } from './drive-landmarks.js?v=5';
-import { Leaves } from './drive-pack.js?v=1';
+import { Kit, cityBuilding, guests, oneWorldTrade, picture, rand } from './drive-landmarks.js?v=6';
+import { Leaves } from './drive-pack.js?v=2';
 
 const PI = Math.PI;
 

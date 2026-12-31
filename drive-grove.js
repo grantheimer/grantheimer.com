@@ -1,8 +1,8 @@
 // Grove Street, New York: the corner building from the sitcom, brick townhouses,
 // big autumn trees and parked cars.
 import * as THREE from 'three';
-import { Kit, guests, picture, rand } from './drive-landmarks.js?v=5';
-import { Leaves, sheet } from './drive-pack.js?v=1';
+import { Kit, guests, picture, rand } from './drive-landmarks.js?v=6';
+import { Leaves, sheet } from './drive-pack.js?v=2';
 
 const PI = Math.PI;
 

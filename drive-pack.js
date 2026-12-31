@@ -78,6 +78,7 @@ export function pack(items, { uv = false, color = false } = {}) {
             v.fromBufferAttribute(normal, i);
             if (matrix) v.applyMatrix3(flip);
             v.normalize();
+            if (!(v.lengthSq() > 0.5)) v.set(0, 1, 0); // a sliver with no direction would draw invalid pixels
             normals[n * 4] = Math.round(v.x * 127);
             normals[n * 4 + 1] = Math.round(v.y * 127);
             normals[n * 4 + 2] = Math.round(v.z * 127);
