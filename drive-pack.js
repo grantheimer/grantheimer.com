@@ -4,12 +4,15 @@ import * as THREE from 'three';
 
 const half = THREE.DataUtils.toHalfFloat;
 
-// Phones get half-size pictures: a quarter of the memory, on a screen too small to show it.
+// Phones get smaller pictures to save memory: half size for ground, bark and mountains, a
+// little more for building fronts (FACADE). Signs and lettering stay full size (SHARP).
 const SCALE = window.matchMedia('(pointer: coarse)').matches ? 0.5 : 1;
+export const FACADE = SCALE === 1 ? 1 : 0.75;
+export const SHARP = 1;
 
 // A canvas and its context, drawn in w by h units whatever its real size.
-export function sheet(w, h = w) {
-    const scale = Math.max(w, h) > 300 ? SCALE : 1;
+export function sheet(w, h = w, size = SCALE) {
+    const scale = Math.max(w, h) > 300 ? size : 1;
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(w * scale);
     canvas.height = Math.round(h * scale);

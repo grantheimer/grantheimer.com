@@ -1,7 +1,7 @@
 // The Rockies above Denver, with night skiing, and Uluru.
 import * as THREE from 'three';
-import { Kit, rand } from './drive-landmarks.js?v=6';
-import { sheet } from './drive-pack.js?v=2';
+import { Kit, rand } from './drive-landmarks.js?v=7';
+import { sheet } from './drive-pack.js?v=3';
 
 const PI = Math.PI;
 const smooth = THREE.MathUtils.smoothstep;

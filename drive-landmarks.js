@@ -1,6 +1,6 @@
 // Buildings and landmarks for the drive. Local axes: the front faces +z, y is up, meters.
 import * as THREE from 'three';
-import { Leaves, pack, sheet } from './drive-pack.js?v=2';
+import { FACADE, Leaves, SHARP, pack, sheet } from './drive-pack.js?v=3';
 
 const PI = Math.PI;
 
@@ -10,7 +10,7 @@ export function rand(n) {
 }
 
 function canvasTexture(w, h, draw, repeat = false) {
-    const [c, g] = sheet(w, h);
+    const [c, g] = sheet(w, h, repeat ? undefined : SHARP);
     draw(g, w, h);
     const map = new THREE.CanvasTexture(c);
     map.colorSpace = THREE.SRGBColorSpace;
@@ -67,8 +67,8 @@ function drawInterior(g, e, x, y, w, h, seed, style) {
 
 function makeFacade(style) {
     const size = 1024;
-    const [c, g] = sheet(size);
-    const [m, e] = sheet(size);
+    const [c, g] = sheet(size, size, FACADE);
+    const [m, e] = sheet(size, size, FACADE);
     e.fillStyle = '#000';
     e.fillRect(0, 0, size, size);
     const bw = size / 8;
